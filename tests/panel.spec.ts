@@ -18,6 +18,7 @@ for (const width of [320, 360, 1280]) {
       ).toEqual([]);
     }
     await verificar();
+    await page.getByRole("button", { name: "Titulares", exact: true }).click();
     await page.getByRole("searchbox").fill("rio");
     await page.getByRole("button", { name: /Amalia/ }).click();
     await expect(page.getByText("No aplica")).toBeVisible();

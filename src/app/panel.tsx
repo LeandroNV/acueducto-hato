@@ -1,4 +1,5 @@
 "use client";
+import { Asistente } from "@/components/asistente";
 import { Paisaje } from "@/components/paisaje";
 import { salir } from "@/features/acceso/acciones";
 
@@ -33,6 +34,101 @@ import {
 const secciones = ["Inicio", "Cobrar", "Titulares", "Cartera", "Más"] as const;
 const iconos = [House, ReceiptText, UsersRound, Wallet, Ellipsis];
 type Vista = (typeof secciones)[number];
+const filtros = ["Todos", "Pendientes", "Al día"] as const;
+type Filtro = (typeof filtros)[number];
+
+function Puntos({ titular }: { titular: Titular }) {
+  return (
+    <div className="puntos">
+      {Array.from({ length: titular.puntos }, (_, i) => (
+        <section className="punto" key={i}>
+          <h2>Punto {i + 1}</h2>
+          {titular.registros.map((r, j) => {
+            if (r.punto !== i + 1) return null;
+            const texto = (
+              <>
+                <b>Cuota {r.anio}</b>
+                <span
+                  className="estado"
+                  data-estado={
+                    r.estado === "Pendiente" && r.abonado
+                      ? "Abono parcial"
+                      : r.estado
+                  }
+                >
+                  {r.estado === "Pendiente" && r.abonado
+                    ? "Abono parcial"
+                    : r.estado}
+                </span>
+                {"valor" in r && <strong>{cop(r.valor)}</strong>}
+              </>
+            );
+            return (
+              <div key={j} className="fila">
+                {texto}
+              </div>
+            );
+          })}
+        </section>
+      ))}
+    </div>
+  );
+}
+
+function Detalle({
+  titular,
+  cerrar,
+  iniciarCobro,
+}: {
+  titular: Titular;
+  cerrar: () => void;
+  iniciarCobro?: () => void;
+}) {
+  const [paso, avanzar] = useState(0);
+  const deuda = pendiente(titular.registros);
+  return (
+    <Asistente
+      nombre="Ficha del titular"
+      cliente={titular.nombre}
+      pasos={["Saldo", "Cuotas"]}
+      titulos={["Estado de cuenta", "Historial por punto"]}
+      paso={paso}
+      anterior={() => avanzar(0)}
+      cerrar={cerrar}
+      invalido={false}
+      continuar={() => {
+        if (paso === 0) avanzar(1);
+        else (iniciarCobro ?? cerrar)();
+      }}
+      confirmar={iniciarCobro ? "Simular cobro" : "Cerrar ficha"}
+      resumen={
+        <>
+          Total pendiente <b>{cop(deuda)}</b>
+        </>
+      }
+    >
+      {paso === 0 ? (
+        <div className="balance">
+          <p>
+            Estado{" "}
+            <b className="estado" data-estado={deuda ? "Pendiente" : "Pagado"}>
+              {deuda ? "Pendiente" : "Al día"}
+            </b>
+          </p>
+          <p>
+            Puntos de acueducto <b>{titular.puntos}</b>
+          </p>
+          <p>
+            Saldo a favor <b>{cop(titular.credito ?? 0)}</b>
+          </p>
+        </div>
+      ) : (
+        <Puntos titular={titular} />
+      )}
+    </Asistente>
+  );
+}
+
 export default function Panel({
   datos: base,
   perfil,
@@ -44,11 +140,18 @@ export default function Panel({
   const [recibos, guardar] = useState<Recibo[]>([]);
   const datos = base.map((t) => aplicar(t, recibos));
   const [vista, cambiar] = useState<Vista>("Inicio");
+  const [filtro, seleccionarFiltro] = useState<Filtro>("Todos");
+  const [detalle, mostrarDetalle] = useState<Titular>();
+  const inicio = vista === "Inicio";
   const [q, filtrar] = useState("");
   const [persona, abrir] = useState<Titular>();
   const [cliente, cobrarA] = useState<Titular>();
   const titulo = useRef<HTMLHeadingElement>(null);
   function ir(v: Vista, t?: Titular) {
+    if (v === "Inicio" && t) {
+      mostrarDetalle(t);
+      return;
+    }
     if (v === "Cobrar" && t) {
       cobrarA(t);
       return;
@@ -63,11 +166,22 @@ export default function Panel({
     });
   }
   const cobrar = vista === "Cobrar";
-  const lista = datos.filter(
-    (t) =>
+  const conDeuda = datos.filter((t) => pendiente(t.registros) > 0);
+  const conteos = {
+    Todos: datos.length,
+    Pendientes: conDeuda.length,
+    "Al día": datos.length - conDeuda.length,
+  };
+  const lista = datos.filter((t) => {
+    const debe = pendiente(t.registros) > 0;
+    return (
       coincide(t, q) &&
-      (!(cobrar || vista === "Cartera") || pendiente(t.registros) > 0),
-  );
+      (!(cobrar || vista === "Cartera") || debe) &&
+      (!inicio ||
+        filtro === "Todos" ||
+        (filtro === "Pendientes" ? debe : !debe))
+    );
+  });
   const total = pendiente(datos.flatMap((t) => t.registros));
   return (
     <>
@@ -93,7 +207,7 @@ export default function Panel({
           })}
         </nav>
       </aside>
-      <main>
+      <main className={inicio ? "inicio" : undefined}>
         <header>
           <span>Ramo · San Joaquín</span>
           <strong>
@@ -132,39 +246,7 @@ export default function Panel({
                   </Button>
                 )}
               </div>
-              <div className="puntos">
-                {Array.from({ length: persona.puntos }, (_, i) => (
-                  <section className="punto" key={i}>
-                    <h2>Punto {i + 1}</h2>
-                    {persona.registros.map((r, j) => {
-                      if (r.punto !== i + 1) return null;
-                      const texto = (
-                        <>
-                          <b>Cuota {r.anio}</b>
-                          <span
-                            className="estado"
-                            data-estado={
-                              r.estado === "Pendiente" && r.abonado
-                                ? "Abono parcial"
-                                : r.estado
-                            }
-                          >
-                            {r.estado === "Pendiente" && r.abonado
-                              ? "Abono parcial"
-                              : r.estado}
-                          </span>
-                          {"valor" in r && <strong>{cop(r.valor)}</strong>}
-                        </>
-                      );
-                      return (
-                        <div key={j} className="fila">
-                          {texto}
-                        </div>
-                      );
-                    })}
-                  </section>
-                ))}
-              </div>
+              <Puntos titular={persona} />
             </div>{" "}
           </>
         ) : vista === "Más" ? (
@@ -228,13 +310,16 @@ export default function Panel({
         ) : (
           <>
             {vista === "Inicio" ? (
-              <div className="resumen">
+              <div className="resumen resumen-inicio">
                 <Paisaje />
                 <div>
                   <p>Cuotas pendientes</p>
                   <strong>{cop(total)}</strong>
                   <p>
-                    {datos.length} titulares ·{" "}
+                    {conDeuda.length} de {datos.length} titulares con saldo
+                    pendiente
+                  </p>
+                  <p className="puntos-padron">
                     {datos.reduce((n, t) => n + t.puntos, 0)} puntos
                   </p>
                 </div>
@@ -256,16 +341,24 @@ export default function Panel({
                 </div>
               </div>
             ) : null}
-            <section className="directorio">
+            <section
+              className={inicio ? "directorio directorio-inicio" : "directorio"}
+            >
               <div>
                 <h2>
                   {cobrar
                     ? "Elige a quién cobrar"
                     : vista === "Cartera"
                       ? "Titulares con cuotas pendientes"
-                      : "Buscar titular"}
+                      : inicio
+                        ? "Titulares"
+                        : "Buscar titular"}
                 </h2>
-                <label htmlFor="busqueda">Nombre o cédula de prueba</label>
+                <label htmlFor="busqueda">
+                  {inicio
+                    ? "Buscar titular por nombre o cédula"
+                    : "Nombre o cédula de prueba"}
+                </label>
                 <div className="busqueda">
                   <Search aria-hidden />
                   <input
@@ -276,7 +369,28 @@ export default function Panel({
                     onChange={(e) => filtrar(e.target.value)}
                   />
                 </div>
-                <p className="my-4" role="status">
+                {inicio && (
+                  <div
+                    role="group"
+                    aria-label="Filtrar por saldo"
+                    className="filtros-inicio"
+                  >
+                    {filtros.map((opcion) => (
+                      <button
+                        key={opcion}
+                        type="button"
+                        aria-pressed={filtro === opcion}
+                        onClick={() => seleccionarFiltro(opcion)}
+                      >
+                        {opcion} <span>({conteos[opcion]})</span>
+                      </button>
+                    ))}
+                  </div>
+                )}
+                <p
+                  className={inicio ? "resultados-inicio" : "my-4"}
+                  role="status"
+                >
                   {lista.length === 0
                     ? "Sin coincidencias. Revisa el nombre o la cédula."
                     : lista.length === 1
@@ -284,35 +398,70 @@ export default function Panel({
                       : lista.length + " resultados"}
                 </p>
               </div>
-              <ul>
-                {lista.map((t) => {
-                  const deuda = pendiente(t.registros);
-                  return (
-                    <li key={t.id}>
-                      <button className="titular" onClick={() => ir(vista, t)}>
-                        <span className="avatar" aria-hidden>
-                          {t.nombre[0] + t.nombre.split(" ").at(-1)?.[0]}
-                        </span>
-                        <span>
-                          <b>{t.nombre}</b>
-                          <small>
-                            {t.puntos === 1 ? "1 punto" : t.puntos + " puntos"}
-                          </small>
-                        </span>
-                        <span className="importe">
-                          {deuda ? cop(deuda) : "Al día"}
-                          {deuda > 0 && <small>Pendiente</small>}
-                        </span>
-                        <ChevronRight aria-hidden />
-                      </button>
-                    </li>
-                  );
-                })}
-              </ul>
+              {lista.length > 0 && (
+                <ul>
+                  {lista.map((t) => {
+                    const deuda = pendiente(t.registros);
+                    return (
+                      <li key={t.id}>
+                        <button
+                          className="titular"
+                          onClick={() => ir(vista, t)}
+                        >
+                          <span className="avatar" aria-hidden>
+                            {t.nombre[0] + t.nombre.split(" ").at(-1)?.[0]}
+                          </span>
+                          <span>
+                            <b>{t.nombre}</b>
+                            <small>
+                              {t.puntos === 1
+                                ? "1 punto"
+                                : t.puntos + " puntos"}
+                            </small>
+                          </span>
+                          <span className="importe">
+                            {inicio ? (
+                              <>
+                                {deuda > 0 && <strong>{cop(deuda)}</strong>}
+                                <span
+                                  className="estado"
+                                  data-estado={deuda ? "Pendiente" : "Pagado"}
+                                >
+                                  {deuda ? "Pendiente" : "Al día"}
+                                </span>
+                              </>
+                            ) : (
+                              <>
+                                {deuda ? cop(deuda) : "Al día"}
+                                {deuda > 0 && <small>Pendiente</small>}
+                              </>
+                            )}
+                          </span>
+                          <ChevronRight aria-hidden />
+                        </button>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
             </section>
           </>
         )}
       </main>
+      {detalle && (
+        <Detalle
+          titular={detalle}
+          cerrar={() => mostrarDetalle(undefined)}
+          iniciarCobro={
+            cobra(rol) && pendiente(detalle.registros) > 0
+              ? () => {
+                  mostrarDetalle(undefined);
+                  cobrarA(detalle);
+                }
+              : undefined
+          }
+        />
+      )}
       {cliente && (
         <Caja
           t={cliente}
