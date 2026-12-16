@@ -1,0 +1,36 @@
+# Arquitectura y ruta de entrega
+
+## Base local
+
+Next.js 16.5.2 App Router y TypeScript estricto. Tailwind 4, fuente local y botón editable con convenciones de shadcn/ui. src/app/page.tsx entrega ejemplos estáticos a panel.tsx. Solo para la demo se envía todo el padrón ficticio. El dominio de titulares contiene búsqueda, suma de importes ya determinados y formato. El selector no calcula tarifas ni procesa pagos.
+
+## Incrementos siguientes
+
+1. Versionar esquema y semilla ficticia en infra/appwrite y probar creación repetida en desarrollo aislado. No modificar el proyecto principal hasta confirmar destino. El adaptador de src/infraestructura/appwrite será exclusivo del servidor. Mantener la demo separada de rutas reales.
+2. Incorporar acceso en src/app/(privado) y verificación central en src/features/acceso. Para el primer administrador, el responsable crea la cuenta desde la consola, crea el equipo personal, añade la cuenta con rol admin y comprueba la pertenencia aceptada. Probar con otra cuenta de consulta. Separar administración de consola y roles internos.
+3. Construir servicios paginados de búsqueda y cartera con cursor estable. Devolver solo la proyección necesaria, sin caché compartida ni documentos completos en resultados. Generación de cuotas con prueba de ejecución repetida. Conciliar antes de activar el padrón.
+4. Implementar cotización, confirmación, recibo y anulación en conjunto antes de habilitar dinero real. Agregar otros cargos y su reversión por la misma vía. Dejar PDF, WhatsApp, reportes, PWA y uso de saldos para fases posteriores.
+
+## Modelo propuesto de TablesDB
+
+| Tabla | Campos principales y restricciones |
+|---|---|
+| titulares | id estable, nombre original y normalizado, documento opcional como texto, estado, destino de fusión. Índices de búsqueda y estado |
+| puntos, titularidades | código único, alta y baja verificadas, intervalos de titular por punto sin solapes. Actualizar el punto en cada traslado para detectar carreras |
+| tarifas, conceptos | año, versión, valor entero, vigencia y límite local. Código de concepto único |
+| cargos | titular responsable, punto opcional, concepto, año, clave de obligación única, estado, recibo activo y versión. Índices por titular y estado. Otros cargos llevan identificador individual |
+| recibos, pagos_cargos | serie y número únicos, fecha de recaudo, operador, método, recibido, crédito, estado. Detalle inmutable por recibo y cargo con tarifa aplicada. Único por pareja |
+| operaciones, consecutivos | clave única del intento, actor, hash de solicitud y resultado. Una fila de secuencia por serie |
+| movimientos_saldo, auditoria | eventos anexados por titular, recibo y operación, importe firmado, motivo, actor y fecha. Referencia al movimiento revertido |
+
+## Autorización y consistencia
+
+Iniciar sesión con cliente de privilegio mínimo limitado a sesiones. Cookie HttpOnly, Secure en HTTPS, SameSite, caducidad vinculada a sesión y revocación al salir. Un cliente por petición. Validar sesión y membresía aceptada en servidor y en cada función usando identidad verificable de Appwrite. Sin confiar en campos del navegador. No conceder acceso directo a tablas financieras. Restringir ejecución al equipo, comprobar roles nuevamente y denegar por defecto. Las lecturas privilegiadas comprueban el rol y filtran campos.
+
+Server Actions validan con Zod y pasan al caso de uso. La función vuelve a cotizar y exige reconfirmación ante cambios. En una transacción escribir operación, secuencia, recibo, aplicaciones, actualización de cada cargo, crédito y auditoría. Ante conflicto releer. La misma clave y solicitud devuelve el resultado previo al mismo actor. Rechazar clave repetida con otra solicitud. Dos operadores deben competir sobre la misma fila de cargo. Si se pierde la respuesta, consultar la operación antes de reintentar con la misma clave. No emitir éxito sin confirmación.
+
+Anular con motivo en otra transacción, conservar aplicaciones históricas, liberar los cargos que aún apuntan a ese recibo, compensar saldo y auditar. Probar anulación repetida, crédito consumido, carrera entre operadores y nuevo pago tras anular.
+
+## Referencias
+
+[Next.js](https://nextjs.org/docs/app/getting-started/installation) · [Sesiones SSR](https://appwrite.io/docs/products/auth/server-side-rendering) · [Transacciones](https://appwrite.io/docs/products/databases/transactions) · [Permisos](https://appwrite.io/docs/products/databases/permissions)

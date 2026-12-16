@@ -1,0 +1,273 @@
+@import "tailwindcss";
+@theme {
+  --color-sea: #075458;
+  --color-tinta: #103535;
+  --color-foco: #bb4900;
+  --spacing-control: 3rem;
+}
+body {
+  background: #f4f7f5;
+  color: var(--color-tinta);
+  font:
+    1.125rem/1.5 "Nunito Sans Variable",
+    sans-serif;
+  overflow-wrap: anywhere;
+}
+button,
+label:has(input) {
+  cursor: pointer;
+}
+:focus-visible {
+  outline: 3px solid var(--color-foco);
+  outline-offset: 3px;
+  box-shadow: 0 0 0 3px white;
+}
+h1:focus {
+  outline: none;
+  box-shadow: none;
+}
+aside {
+  background: white;
+  border-right: 1px solid #dce6e2;
+  padding: 1rem;
+}
+.marca,
+nav button,
+header,
+.fila,
+.busqueda,
+.total,
+.resumen {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+}
+.marca {
+  font-size: 1.25rem;
+  font-weight: 900;
+  color: var(--color-sea);
+}
+nav {
+  position: fixed;
+  inset: auto 0 0;
+  display: flex;
+  background: white;
+  box-shadow: 0 -1px 10px #163e3912;
+  padding-bottom: env(safe-area-inset-bottom);
+  z-index: 2;
+}
+nav button {
+  width: 20%;
+  min-height: 3.75rem;
+  flex-direction: column;
+  gap: 0.2rem;
+  justify-content: center;
+  font-size: 0.8rem;
+  font-weight: 750;
+  padding: 0.35rem 0;
+}
+nav button:hover,
+.titular:hover {
+  background: #edf7f4;
+}
+nav button[aria-current] {
+  background: var(--color-sea);
+  color: white;
+}
+main {
+  max-width: 58rem;
+  margin: auto;
+  padding: 1rem 1rem 7rem;
+}
+html {
+  scroll-padding-block: 1rem 7rem;
+}
+header,
+.total,
+.resumen {
+  justify-content: space-between;
+  flex-wrap: wrap;
+}
+header {
+  color: #43635e;
+  font-size: 1rem;
+  margin-bottom: 1.25rem;
+}
+header strong {
+  background: #ffedbf;
+  color: #744005;
+  border-radius: 2rem;
+  padding: 0.25rem 0.8rem;
+}
+h1 {
+  font-size: clamp(1.65rem, 4vw, 2.35rem);
+  letter-spacing: -0.035em;
+  line-height: 1.16;
+  font-weight: 850;
+  margin-bottom: 1rem;
+}
+h2 {
+  font-weight: 800;
+  font-size: 1.4rem;
+  margin: 1.5rem 0 0.65rem;
+}
+.resumen {
+  background:
+    radial-gradient(ellipse at 108% 145%, #237974 0 40%, transparent 40.3%),
+    radial-gradient(ellipse at 90% 147%, #116563 0 52%, transparent 52.3%),
+    #06494e;
+  color: white;
+  padding: clamp(1.25rem, 4vw, 2rem);
+  border-radius: 1.25rem;
+}
+.resumen strong {
+  font-size: clamp(1.85rem, 6vw, 2.8rem);
+  font-weight: 850;
+}
+.busqueda {
+  border: 1.5px solid #537672;
+  background: white;
+  border-radius: 0.75rem;
+  padding: 0 0.9rem;
+  margin-top: 0.4rem;
+}
+.busqueda input {
+  width: 100%;
+  min-width: 0;
+  min-height: 3.4rem;
+}
+.busqueda input::placeholder {
+  color: #546861;
+}
+ul,
+.fila,
+.total {
+  background: white;
+  border-radius: 1rem;
+  border: 1px solid #d8e4df;
+}
+li + li {
+  border-top: 1px solid #dae6e3;
+}
+.titular {
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: center;
+  text-align: left;
+  width: 100%;
+  padding: 1rem;
+  gap: 0.35rem 0.8rem;
+  border-radius: 1rem;
+}
+.avatar {
+  display: none;
+}
+small {
+  display: block;
+  color: #435f5a;
+  font-size: 1rem;
+  font-weight: 550;
+}
+.importe {
+  grid-row: 2;
+  font-weight: 800;
+  color: var(--color-sea);
+}
+.importe small {
+  display: inline;
+  margin-left: 0.4rem;
+}
+.fila,
+.total {
+  padding: 1rem;
+  flex-wrap: wrap;
+  margin-bottom: 0.6rem;
+}
+.fila strong {
+  margin-left: auto;
+}
+input[type="checkbox"] {
+  width: 1.6rem;
+  height: 1.6rem;
+  accent-color: var(--color-sea);
+}
+.estado {
+  background: #edf2f2;
+  padding: 0.2rem 0.7rem;
+  border-radius: 0.6rem;
+  font-size: 1rem;
+  font-weight: 700;
+}
+[data-estado="Pendiente"] {
+  background: #fff0cb;
+  color: #754204;
+}
+[data-estado="Pagado"],
+.total,
+.avatar {
+  background: #d8f1e8;
+  color: #07504c;
+}
+.total {
+  font-size: 1.25rem;
+  margin: 1.5rem 0;
+}
+@media (min-width: 36rem) {
+  .titular {
+    grid-template-columns: auto 1fr auto auto;
+  }
+  .avatar {
+    display: grid;
+    place-items: center;
+    width: 3rem;
+    height: 3rem;
+    border-radius: 50%;
+    font-weight: 850;
+  }
+  .importe {
+    grid-row: auto;
+    text-align: right;
+  }
+  .importe small {
+    display: block;
+  }
+}
+@media (min-width: 56rem) {
+  aside {
+    position: fixed;
+    inset: 0 auto 0 0;
+    width: 16rem;
+    padding: 2rem 1.2rem;
+  }
+  nav {
+    position: static;
+    display: grid;
+    margin-top: 3rem;
+    gap: 0.5rem;
+    box-shadow: none;
+  }
+  nav button {
+    flex-direction: row;
+    width: 100%;
+    justify-content: flex-start;
+    font-size: 1.125rem;
+    padding: 0 1rem;
+    gap: 1rem;
+    border-radius: 0.8rem;
+  }
+  body {
+    padding-left: 16rem;
+  }
+  main {
+    padding: 2.25rem;
+  }
+}
+@media (max-width: 19rem) {
+  nav {
+    position: static;
+    flex-wrap: wrap;
+  }
+  nav button {
+    width: 50%;
+  }
+}

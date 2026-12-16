@@ -1,0 +1,46 @@
+export type Registro = { punto: number; anio: number } & (
+  | { estado: "Pagado" | "Pendiente"; valor: number }
+  | { estado: "Sin información" | "No aplica" }
+);
+export type Titular = {
+  id: string;
+  nombre: string;
+  documento?: string;
+  puntos: number;
+  registros: Registro[];
+};
+export function buscar(texto: string) {
+  return texto
+    .trim()
+    .normalize("NFD")
+    .replace(/\p{M}/gu, "")
+    .toLowerCase()
+    .replace(/\s+/g, " ");
+}
+export function coincide(t: Titular, q: string) {
+  const filtro = buscar(q);
+  return buscar(t.nombre).includes(filtro) || !!t.documento?.includes(filtro);
+}
+export function pendiente(registros: Registro[]) {
+  return registros.reduce((sum, r) => {
+    if (r.estado !== "Pendiente") return sum;
+    if (
+      r.valor <= 0 ||
+      !Number.isSafeInteger(r.valor) ||
+      !Number.isSafeInteger(sum + r.valor)
+    )
+      throw Error("Importe inválido");
+    return sum + r.valor;
+  }, 0);
+}
+export const cop = (n: number) =>
+  new Intl.NumberFormat("es-CO", {
+    style: "currency",
+    currency: "COP",
+    maximumFractionDigits: 0,
+  }).format(n);
+export const fecha = (d: Date) =>
+  new Intl.DateTimeFormat("es-CO", {
+    timeZone: "America/Bogota",
+    dateStyle: "long",
+  }).format(d);
