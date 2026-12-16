@@ -10,3 +10,4 @@ Ver [arquitectura](docs/ARQUITECTURA.md) y [reglas pendientes](docs/REGLAS_NEGOC
 
 
 Para ensayar abonos, selecciona las tres cuotas de Elena. Recibe 120000 y aplica 100000. En Más, cambia de tesorero a contador y anula el recibo con motivo. Al recargar se eliminan todos los movimientos de prueba.
+Ver [acceso del personal y límites de la integración](docs/ACCESO.md). En la demo, anular un recibo requiere motivo y una segunda confirmación.

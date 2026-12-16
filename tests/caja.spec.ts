@@ -23,8 +23,12 @@ test("abono, vueltas, cambio de rol y reversión", async ({ page: p }) => {
   await p.getByLabel("Rol de prueba").selectOption("contador");
   await expect(boton("Cobrar")).toHaveCount(0);
   await boton("Anular recibo").click();
-  await expect(boton("Confirmar anulación")).toBeDisabled();
+  await expect(boton("Siguiente")).toBeDisabled();
   await p.getByLabel("Motivo obligatorio").fill("Duplicado");
+  await boton("Siguiente").click();
+  await boton("Anterior").click();
+  await expect(p.getByLabel("Motivo obligatorio")).toHaveValue("Duplicado");
+  await boton("Siguiente").click();
   await boton("Confirmar anulación").click();
   await expect(p.locator("article")).toContainText("Duplicado");
   await boton("Cartera").click();

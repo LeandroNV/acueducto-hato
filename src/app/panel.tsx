@@ -1,4 +1,7 @@
 "use client";
+import { Paisaje } from "@/components/paisaje";
+import { salir } from "@/features/acceso/acciones";
+
 import { Caja, Comprobante } from "@/features/pagos/caja";
 import {
   anular,
@@ -30,8 +33,14 @@ import {
 const secciones = ["Inicio", "Cobrar", "Titulares", "Cartera", "Más"] as const;
 const iconos = [House, ReceiptText, UsersRound, Wallet, Ellipsis];
 type Vista = (typeof secciones)[number];
-export default function Panel({ datos: base }: { datos: Titular[] }) {
-  const [rol, asignar] = useState<Rol>("tesorero");
+export default function Panel({
+  datos: base,
+  perfil,
+}: {
+  datos: Titular[];
+  perfil?: Rol;
+}) {
+  const [rol, asignar] = useState<Rol>(perfil ?? "tesorero");
   const [recibos, guardar] = useState<Recibo[]>([]);
   const datos = base.map((t) => aplicar(t, recibos));
   const [vista, cambiar] = useState<Vista>("Inicio");
@@ -87,7 +96,9 @@ export default function Panel({ datos: base }: { datos: Titular[] }) {
       <main>
         <header>
           <span>Ramo · San Joaquín</span>
-          <strong>Demo · {rol}</strong>
+          <strong>
+            {perfil ? "Sesión" : "Demo"} · {rol}
+          </strong>
         </header>
         {persona && (
           <Button variant="outline" className="mb-5" onClick={() => ir(vista)}>
@@ -100,100 +111,125 @@ export default function Panel({ datos: base }: { datos: Titular[] }) {
         </h1>
         {persona ? (
           <>
-            <p>Historial por punto</p>
-            {!!persona.credito && (
-              <p>
-                Saldo a favor <b>{cop(persona.credito)}</b>
-              </p>
-            )}
-            {Array.from({ length: persona.puntos }, (_, i) => (
-              <section key={i}>
-                <h2>Punto {i + 1}</h2>
-                {persona.registros.map((r, j) => {
-                  if (r.punto !== i + 1) return null;
-                  const texto = (
-                    <>
-                      <b>Cuota {r.anio}</b>
-                      <span
-                        className="estado"
-                        data-estado={
-                          r.estado === "Pendiente" && r.abonado
-                            ? "Abono parcial"
-                            : r.estado
-                        }
-                      >
-                        {r.estado}
-                      </span>
-                      {"valor" in r && <strong>{cop(r.valor)}</strong>}
-                    </>
-                  );
-                  return (
-                    <div key={j} className="fila">
-                      {texto}
-                    </div>
-                  );
-                })}
-              </section>
-            ))}
-            <div className="total" role="status">
-              Total pendiente{" "}
-              <strong>{cop(pendiente(persona.registros))}</strong>
-            </div>
-            {cobra(rol) && pendiente(persona.registros) > 0 && (
-              <Button onClick={() => cobrarA(persona)}>
-                Simular cobro <ArrowRight />
-              </Button>
-            )}
+            <div className="ficha">
+              <div className="resumen">
+                <Paisaje />
+                <div>
+                  <p>Total pendiente</p>
+                  <strong>{cop(pendiente(persona.registros))}</strong>
+                  {!!persona.credito && (
+                    <p>
+                      Saldo a favor <b>{cop(persona.credito)}</b>
+                    </p>
+                  )}
+                </div>
+                {cobra(rol) && pendiente(persona.registros) > 0 && (
+                  <Button
+                    className="bg-white text-sea hover:bg-cyan-50"
+                    onClick={() => cobrarA(persona)}
+                  >
+                    Simular cobro <ArrowRight />
+                  </Button>
+                )}
+              </div>
+              <div className="puntos">
+                {Array.from({ length: persona.puntos }, (_, i) => (
+                  <section className="punto" key={i}>
+                    <h2>Punto {i + 1}</h2>
+                    {persona.registros.map((r, j) => {
+                      if (r.punto !== i + 1) return null;
+                      const texto = (
+                        <>
+                          <b>Cuota {r.anio}</b>
+                          <span
+                            className="estado"
+                            data-estado={
+                              r.estado === "Pendiente" && r.abonado
+                                ? "Abono parcial"
+                                : r.estado
+                            }
+                          >
+                            {r.estado === "Pendiente" && r.abonado
+                              ? "Abono parcial"
+                              : r.estado}
+                          </span>
+                          {"valor" in r && <strong>{cop(r.valor)}</strong>}
+                        </>
+                      );
+                      return (
+                        <div key={j} className="fila">
+                          {texto}
+                        </div>
+                      );
+                    })}
+                  </section>
+                ))}
+              </div>
+            </div>{" "}
           </>
         ) : vista === "Más" ? (
-          <section>
-            <div className="caja">
-              <label>
-                Rol de prueba
-                <select
-                  value={rol}
-                  onChange={(e) => asignar(e.target.value as Rol)}
-                >
-                  <option value="tesorero">Tesorero</option>
-                  <option value="contador">Contador</option>
-                  <option value="admin">Administrador</option>
-                  <option value="consulta">Consulta</option>
-                </select>
-              </label>
+          <section className="mas">
+            <div className="preferencias">
+              {perfil ? (
+                <form action={salir} className="caja">
+                  <b>Sesión de {perfil}</b>
+                  <Button type="submit">Cerrar sesión</Button>
+                </form>
+              ) : (
+                <div className="caja">
+                  <label>
+                    Rol de prueba
+                    <select
+                      value={rol}
+                      onChange={(e) => asignar(e.target.value as Rol)}
+                    >
+                      <option value="tesorero">Tesorero</option>
+                      <option value="contador">Contador</option>
+                      <option value="admin">Administrador</option>
+                      <option value="consulta">Consulta</option>
+                    </select>
+                  </label>
+                </div>
+              )}
+              <details className="ayuda">
+                <summary>Ayuda de la demo</summary> <h2>Sobre esta versión</h2>
+                <p>
+                  Explora el padrón ficticio y selecciona cuotas para practicar.
+                  No ingreses datos personales. La simulación se borra al
+                  recargar la página.
+                </p>
+                <h2>Cómo leer la ficha</h2>
+                <p>
+                  «Sin información» indica que falta evidencia. «No aplica»
+                  indica que el punto no tenía obligación ese año. Ninguno se
+                  suma al total pendiente.
+                </p>
+              </details>
             </div>
-            <h2>Recibos de prueba</h2>
-            {!recibos.length && <p>Aún no hay recibos.</p>}
-            {recibos.map((r) => (
-              <Comprobante
-                key={r.numero}
-                r={r}
-                rol={rol}
-                revertir={(motivo) =>
-                  guardar(
-                    recibos.map((x) =>
-                      x === r ? anular(x, rol, motivo, new Date()) : x,
-                    ),
-                  )
-                }
-              />
-            ))}
-            <h2>Sobre esta versión</h2>
-            <p>
-              Explora el padrón ficticio y selecciona cuotas para practicar. No
-              ingreses datos personales. La simulación se borra al recargar la
-              página.
-            </p>
-            <h2>Cómo leer la ficha</h2>
-            <p>
-              «Sin información» indica que falta evidencia. «No aplica» indica
-              que el punto no tenía obligación ese año. Ninguno se suma al total
-              pendiente.
-            </p>
+            <div>
+              <h2>Recibos de prueba</h2>
+              {!recibos.length && <p>Aún no hay recibos.</p>}
+              {recibos.map((r) => (
+                <Comprobante
+                  key={r.numero}
+                  r={r}
+                  rol={rol}
+                  revertir={(motivo) =>
+                    guardar(
+                      recibos.map((x) =>
+                        x === r ? anular(x, rol, motivo, new Date()) : x,
+                      ),
+                    )
+                  }
+                />
+              ))}
+            </div>{" "}
           </section>
         ) : (
           <>
             {vista === "Inicio" ? (
               <div className="resumen">
+                <Paisaje />
                 <div>
                   <p>Cuotas pendientes</p>
                   <strong>{cop(total)}</strong>
@@ -212,36 +248,42 @@ export default function Panel({ datos: base }: { datos: Titular[] }) {
                 )}
               </div>
             ) : vista === "Cartera" ? (
-              <div className="total">
-                Pendiente del padrón <strong>{cop(total)}</strong>
+              <div className="resumen">
+                <Paisaje />
+                <div>
+                  <p>Pendiente del padrón</p>
+                  <strong>{cop(total)}</strong>
+                </div>
               </div>
             ) : null}
-            <section>
-              <h2>
-                {cobrar
-                  ? "Elige a quién cobrar"
-                  : vista === "Cartera"
-                    ? "Titulares con cuotas pendientes"
-                    : "Buscar titular"}
-              </h2>
-              <label htmlFor="busqueda">Nombre o cédula de prueba</label>
-              <div className="busqueda">
-                <Search aria-hidden />
-                <input
-                  type="search"
-                  id="busqueda"
-                  placeholder="Ej. Amalia"
-                  value={q}
-                  onChange={(e) => filtrar(e.target.value)}
-                />
+            <section className="directorio">
+              <div>
+                <h2>
+                  {cobrar
+                    ? "Elige a quién cobrar"
+                    : vista === "Cartera"
+                      ? "Titulares con cuotas pendientes"
+                      : "Buscar titular"}
+                </h2>
+                <label htmlFor="busqueda">Nombre o cédula de prueba</label>
+                <div className="busqueda">
+                  <Search aria-hidden />
+                  <input
+                    type="search"
+                    id="busqueda"
+                    placeholder="Ej. Amalia"
+                    value={q}
+                    onChange={(e) => filtrar(e.target.value)}
+                  />
+                </div>
+                <p className="my-4" role="status">
+                  {lista.length === 0
+                    ? "Sin coincidencias. Revisa el nombre o la cédula."
+                    : lista.length === 1
+                      ? "1 resultado"
+                      : lista.length + " resultados"}
+                </p>
               </div>
-              <p className="my-4" role="status">
-                {lista.length === 0
-                  ? "Sin coincidencias. Revisa el nombre o la cédula."
-                  : lista.length === 1
-                    ? "1 resultado"
-                    : lista.length + " resultados"}
-              </p>
               <ul>
                 {lista.map((t) => {
                   const deuda = pendiente(t.registros);

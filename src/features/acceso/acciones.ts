@@ -1,0 +1,46 @@
+"use server";
+import { cookies } from "next/headers";
+import { redirect } from "next/navigation";
+import { z } from "zod";
+import { config, cuenta, cookie } from "./sesion";
+export async function entrar(_: string, datos: FormData) {
+  if (!config()) return "El acceso todavía no está configurado.";
+  const entrada = z
+    .object({ email: z.email().max(254), password: z.string().min(1).max(256) })
+    .safeParse({ email: datos.get("email"), password: datos.get("password") });
+  if (!entrada.success) return "Revisa el correo y escribe tu contraseña.";
+  try {
+    const session = await cuenta().createEmailPasswordSession(entrada.data);
+    if (!session.secret) return "No se pudo abrir la sesión.";
+    (await cookies()).set(cookie, session.secret, {
+      secure: true,
+      httpOnly: true,
+      path: "/",
+      sameSite: "lax",
+      expires: new Date(session.expire),
+    });
+  } catch {
+    return "No se pudo iniciar sesión. Revisa los datos y la conexión.";
+  }
+  redirect("/");
+}
+export async function salir() {
+  const jar = await cookies();
+  const secret = jar.get(cookie)?.value;
+  let fallo = false;
+  if (secret) {
+    try {
+      await cuenta(secret).deleteSession({ sessionId: "current" });
+    } catch {
+      fallo = true;
+    }
+  }
+  jar.set(cookie, "", {
+    path: "/",
+    secure: true,
+    httpOnly: true,
+    sameSite: "lax",
+    maxAge: 0,
+  });
+  redirect(fallo ? "/acceso?revocacion=pendiente" : "/acceso");
+}

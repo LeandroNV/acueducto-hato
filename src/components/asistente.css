@@ -553,3 +553,30 @@ html:has(.asistente[open]) {
     padding-block: 0.55rem;
   }
 }
+@media (max-width: 45.99rem) {
+  .reversion .guia li,
+  .reversion .guia li + li:before {
+    width: 50%;
+  }
+}
+.reversion textarea {
+  display: block;
+  width: 100%;
+  border: 1.5px solid #718e8a;
+  border-radius: 0.75rem;
+  padding: 0.6rem;
+  margin: 0.4rem 0;
+  resize: vertical;
+  font-weight: 550;
+}
+.reversion .acciones button:last-child:enabled {
+  background: #983716;
+  border-color: #983716;
+}
+.motivo {
+  padding: 0.8rem;
+  background: #fff1dd;
+  color: #713819;
+  border-radius: 0.7rem;
+  white-space: pre-wrap;
+}
