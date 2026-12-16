@@ -1,10 +1,11 @@
 export type Registro = { punto: number; anio: number } & (
-  | { estado: "Pagado" | "Pendiente"; valor: number }
+  | { estado: "Pagado" | "Pendiente"; valor: number; abonado?: number }
   | { estado: "Sin información" | "No aplica" }
 );
 export type Titular = {
   id: string;
   nombre: string;
+  credito?: number;
   documento?: string;
   puntos: number;
   registros: Registro[];

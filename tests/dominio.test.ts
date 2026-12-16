@@ -8,7 +8,7 @@ test("búsqueda sin tildes y con documento opcional", () => {
   assert.equal(coincide(muestra[1], "000001"), false);
 });
 test("excluye pagados, no aplicables y desconocidos", () => {
-  assert.equal(pendiente(muestra.flatMap((t) => t.registros)), 260000);
+  assert.equal(pendiente(muestra.flatMap((t) => t.registros)), 390000);
   assert.equal(pendiente(muestra[0].registros), 130000);
   assert.equal(pendiente(muestra[2].registros), 65000);
 });

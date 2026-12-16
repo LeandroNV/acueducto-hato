@@ -271,3 +271,52 @@ input[type="checkbox"] {
     width: 50%;
   }
 }
+.caja {
+  display: grid;
+  gap: 1rem;
+  padding: 1rem;
+  margin: 1rem 0;
+  background: white;
+  border: 1px solid #aec5be;
+  border-radius: 1rem;
+  grid-template-columns: minmax(0, 1fr);
+}
+.caja h2 {
+  margin: 0;
+}
+.caja label,
+.caja h3 {
+  font-weight: 800;
+}
+.caja input,
+.caja select,
+.caja textarea {
+  display: block;
+  margin-top: 0.4rem;
+  border: 1px solid #537672;
+  border-radius: 0.6rem;
+  width: 100%;
+  min-height: 3.2rem;
+  padding: 0.5rem;
+  background: white;
+  color: #103535;
+  font-size: 1.125rem;
+}
+.balance {
+  background: #e1f4ed;
+  border-radius: 0.75rem;
+  padding: 1rem;
+}
+.balance p {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0.25rem;
+  padding: 0.35rem 0;
+}
+.caja button:disabled {
+  opacity: 1;
+  background: #d8e4df;
+  color: #435f5a;
+  cursor: default;
+}

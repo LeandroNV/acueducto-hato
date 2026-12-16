@@ -1,17 +1,22 @@
-# Reglas en revisión
+# Reglas del acueducto
 
-El punto genera una cuota anual completa incluso si inicia a mitad de año. Matrícula propuesta de $1.000.000 para altas desde 2021. Cuotas de $60.000 en 2021 y 2022 y $65.000 desde 2023 según borrador. Para años anteriores usar tarifa vigente al cobro, congelada en la aplicación, sin recargos. COP enteros y calendario de Bogotá. Otros cargos corresponden al titular y requieren motivo e importe.
+## Obligaciones
 
-Un dato faltante no acredita deuda ni pago. No repartir montos agregados, inferir altas o dividir nombres compuestos. Conservar registros, fusiones y reversos con trazabilidad.
+Por punto nuevo, la anualidad empieza el año siguiente a su incorporación. La matrícula es independiente. Según el borrador, es de $1.000.000 para altas desde 2021. Respetar el primer año exigible documentado en históricos sin inventar una fecha de alta. Mantener nombres conjuntos intactos y no repartir automáticamente pagos agregados. Un vacío aislado no acredita mora.
 
-| Acción propuesta | admin | tesorero | consulta |
+Cuotas iniciales de $60.000 en 2021 y 2022 y $65.000 desde 2023. Vencimiento provisional el 31 de diciembre inclusive en Bogotá. Sin recargos. Cada cuota abierta se cotiza con la tarifa vigente menos los abonos activos en pesos. Un abono de $40.000 ante una tarifa nueva de $70.000 deja $30.000. Las obligaciones liquidadas no se reabren por un alza.
+
+## Caja
+
+Proponer primero las cuotas seleccionadas más antiguas y desempatar por punto. El operador puede ajustar antes de confirmar. Cada aplicación será positiva y no superará el saldo. Omitir las líneas en cero. Recibido = aplicado + vueltas + crédito. La simulación permite dar vueltas incluso al hacer un abono parcial y ofrece crédito al superar el total seleccionado. No consumir el crédito por ahora.
+
+Numerar por año de recaudo en Bogotá, comenzando con 000001. Nunca reutilizar un consecutivo anulado. Conservar el original, fecha, importe, método, aplicaciones y movimiento de crédito. Exigir confirmación y motivo, registrar quién anula y cuándo, compensar el crédito y recalcular los cargos conservando otros pagos. En producción, identificar a cada operador por su cuenta verificada además de su rol. Bloquear la reversión de crédito ya usado hasta definir su compensación.
+
+| Rol | Consultar | Cobrar | Anular |
 |---|---|---|---|
-| Ver ficha y cartera permitida | Sí | Sí | Limitada |
-| Crear y editar padrón | Sí | Sí | No |
-| Cobrar y crear otros cargos | Sí | Sí | No |
-| Anular recibos | Sí | Por confirmar | No |
-| Fusionar y modificar tarifas | Sí | No | No |
+| Administrador | Sí | Sí | Sí |
+| Tesorero | Sí | Sí | No |
+| Contador | Sí | No | Sí |
+| Consulta | Vistas habilitadas | No | No |
 
-Pendiente acordar quién administra el equipo, vistas y datos personales autorizados, vencimientos, altas históricas, bajas, fechas retroactivas, abonos parciales, cambio en efectivo, saldo consumido y serie de recibos. Propuesta inicial de bloquear abonos y anulación de crédito usado hasta tener reglas. No hay SQL previo en el repositorio.
-
-Antes de aceptar, verificar acceso denegado por vía directa, revocación de rol, navegación por teclado, foco visible, zoom al 200 %, lector móvil, contraste y controles de 44 px o más. Medir con usuarios el tiempo de cobro habitual sin imponer límites.
+La demostración solo registra el rol ficticio y la hora local del dispositivo. La numeración y el registro duran hasta recargar. Para operar se requieren autenticación, escritura atómica en servidor, idempotencia, auditoría persistente y pruebas de concurrencia. Pendientes también las pruebas de teclado, zoom al 200 %, lector móvil y validación con usuarios.

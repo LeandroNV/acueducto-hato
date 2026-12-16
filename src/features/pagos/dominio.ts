@@ -1,0 +1,159 @@
+import type { Titular } from "../titulares/dominio";
+export type Rol = "admin" | "tesorero" | "contador" | "consulta";
+export const cobra = (rol: Rol) => rol === "admin" || rol === "tesorero";
+export const anula = (rol: Rol) => rol === "admin" || rol === "contador";
+export function primerPeriodo(alta: number) {
+  if (!Number.isInteger(alta) || alta < 1) throw Error("Alta inválida");
+  return alta + 1;
+}
+function pesos(n: number) {
+  if (!Number.isSafeInteger(n) || n < 0)
+    throw Error("Usa pesos enteros positivos");
+  return n;
+}
+export function saldo(tarifaVigente: number, abonado: number, cerrada = false) {
+  if (cerrada) return 0;
+  return pesos(pesos(tarifaVigente) - pesos(abonado));
+}
+export type Cuota = { punto: number; anio: number; valor: number };
+export type Metodo = "Efectivo" | "Nequi" | "Transferencia";
+export type Destino = "Vueltas" | "Saldo a favor";
+export function distribuir(cuotas: Cuota[], importe: number) {
+  let resto = pesos(importe);
+  return [...cuotas]
+    .sort((a, b) => a.anio - b.anio || a.punto - b.punto)
+    .map((c) => {
+      const abono = Math.min(pesos(c.valor), resto);
+      resto -= abono;
+      return { ...c, abono };
+    });
+}
+type Linea = Cuota & { abono: number };
+export function calcular(
+  lineas: Linea[],
+  recibido: number,
+  objetivo: number,
+  destino: Destino,
+) {
+  const claves = new Set<string>();
+  const aplicado = lineas.reduce((s, c) => {
+    const k = c.punto + "-" + c.anio;
+    if (claves.has(k) || pesos(c.abono) > pesos(c.valor))
+      throw Error("Distribución inválida");
+    claves.add(k);
+    return pesos(s + c.abono);
+  }, 0);
+  if (!aplicado || aplicado !== pesos(objetivo) || aplicado > pesos(recibido))
+    throw Error("Revisa el importe y la distribución");
+  const extra = recibido - aplicado;
+  if (
+    extra &&
+    destino === "Saldo a favor" &&
+    lineas.some((l) => l.valor > l.abono)
+  )
+    throw Error("Completa las cuotas seleccionadas antes de acreditar saldo");
+  return {
+    aplicado,
+    recibido,
+    vueltas: destino === "Vueltas" ? extra : 0,
+    credito: destino === "Saldo a favor" ? extra : 0,
+  };
+}
+export type Recibo = ReturnType<typeof calcular> & {
+  numero: string;
+  id: string;
+  nombre: string;
+  metodo: Metodo;
+  lineas: Linea[];
+  fecha: string;
+  rol: Rol;
+  reverso?: { motivo: string; fecha: string; rol: Rol };
+};
+export function registrar(
+  prev: Recibo[],
+  rol: Rol,
+  t: Titular,
+  lineas: Linea[],
+  metodo: Metodo,
+  recibido: number,
+  objetivo: number,
+  destino: Destino,
+  ahora: Date,
+): Recibo {
+  if (!cobra(rol)) throw Error("Sin permiso para cobrar");
+  for (const l of lineas) {
+    const r = t.registros.find((r) => r.punto === l.punto && r.anio === l.anio);
+    if (r?.estado !== "Pendiente" || r.valor !== l.valor)
+      throw Error("El saldo cambió");
+  }
+  const importes = calcular(lineas, recibido, objetivo, destino);
+  const anio = new Intl.DateTimeFormat("es-CO", {
+    timeZone: "America/Bogota",
+    year: "numeric",
+  }).format(ahora);
+  const n = prev.filter((r) => r.numero.startsWith(anio + "-")).length + 1;
+  return {
+    ...importes,
+    numero: anio + "-" + String(n).padStart(6, "0"),
+    id: t.id,
+    nombre: t.nombre,
+    metodo,
+    lineas: lineas.filter((l) => l.abono),
+    fecha: ahora.toISOString(),
+    rol,
+  };
+}
+export function anular(
+  r: Recibo,
+  rol: Rol,
+  motivo: string,
+  ahora: Date,
+): Recibo {
+  if (!anula(rol) || r.reverso || !motivo.trim())
+    throw Error("Anulación no permitida");
+  return {
+    ...r,
+    reverso: { motivo: motivo.trim(), fecha: ahora.toISOString(), rol },
+  };
+}
+export function aplicar(t: Titular, recibos: Recibo[]): Titular {
+  const vigentes = recibos.filter((r) => !r.reverso && r.id === t.id);
+  const credito = vigentes.reduce((s, r) => pesos(s + r.credito), 0);
+  return {
+    ...t,
+    credito,
+    registros: t.registros.map((r) => {
+      if (r.estado !== "Pendiente") return r;
+      const abonado = vigentes
+        .flatMap((v) => v.lineas)
+        .filter((l) => l.punto === r.punto && l.anio === r.anio)
+        .reduce((s, l) => s + l.abono, 0);
+      const valor = saldo(r.valor, abonado);
+      return valor
+        ? { ...r, valor, abonado }
+        : { ...r, estado: "Pagado" as const };
+    }),
+  };
+}
+export function generarCuotas(
+  punto: number,
+  alta: number,
+  corte: number,
+  tarifaVigente: number,
+  inicioHistorico?: number,
+): Cuota[] {
+  const inicio = inicioHistorico ?? primerPeriodo(alta);
+  if (
+    !Number.isSafeInteger(inicio) ||
+    !Number.isSafeInteger(corte) ||
+    inicio < 1 ||
+    corte > 9999 ||
+    !pesos(tarifaVigente)
+  )
+    throw Error("Revisa el período o la tarifa");
+  return Array.from({ length: Math.max(0, corte - inicio + 1) }, (_, i) => ({
+    punto,
+    anio: inicio + i,
+    valor: tarifaVigente,
+  }));
+}

@@ -1,3 +1,4 @@
+import { generarCuotas } from "../pagos/dominio";
 import type { Titular, Registro } from "./dominio";
 const pagado = (punto: number, anio: number): Registro => ({
   punto,
@@ -46,6 +47,8 @@ export const muestra: Titular[] = [
     id: "05",
     nombre: "Elena Sol",
     puntos: 1,
-    registros: [cuota(1), pagado(1, 2025)],
+    registros: generarCuotas(1, 2023, 2026, 65000)
+      .reverse()
+      .map((c) => ({ ...c, estado: "Pendiente" as const })),
   },
 ];

@@ -1,4 +1,12 @@
 "use client";
+import { Caja, Comprobante } from "@/features/pagos/caja";
+import {
+  anular,
+  aplicar,
+  cobra,
+  type Rol,
+  type Recibo,
+} from "@/features/pagos/dominio";
 import { useState, useRef } from "react";
 import {
   House,
@@ -22,7 +30,10 @@ import {
 const secciones = ["Inicio", "Cobrar", "Titulares", "Cartera", "Más"] as const;
 const iconos = [House, ReceiptText, UsersRound, Wallet, Ellipsis];
 type Vista = (typeof secciones)[number];
-export default function Panel({ datos }: { datos: Titular[] }) {
+export default function Panel({ datos: base }: { datos: Titular[] }) {
+  const [rol, asignar] = useState<Rol>("tesorero");
+  const [recibos, guardar] = useState<Recibo[]>([]);
+  const datos = base.map((t) => aplicar(t, recibos));
   const [vista, cambiar] = useState<Vista>("Inicio");
   const [q, filtrar] = useState("");
   const [persona, abrir] = useState<Titular>();
@@ -54,6 +65,7 @@ export default function Panel({ datos }: { datos: Titular[] }) {
         </div>
         <nav aria-label="Principal">
           {secciones.map((v, i) => {
+            if (v === "Cobrar" && !cobra(rol)) return null;
             const Icon = iconos[i];
             return (
               <button
@@ -71,7 +83,7 @@ export default function Panel({ datos }: { datos: Titular[] }) {
       <main>
         <header>
           <span>Ramo · San Joaquín</span>
-          <strong>Datos ficticios</strong>
+          <strong>Demo · {rol}</strong>
         </header>
         {persona && (
           <Button variant="outline" className="mb-5" onClick={() => ir(vista)}>
@@ -87,8 +99,13 @@ export default function Panel({ datos }: { datos: Titular[] }) {
             <p>
               {cobrar
                 ? "Selecciona las cuotas que quieres simular."
-                : "Historial por punto · 2025 y 2026"}
+                : "Historial por punto"}
             </p>
+            {!!persona.credito && (
+              <p>
+                Saldo a favor <b>{cop(persona.credito)}</b>
+              </p>
+            )}
             {Array.from({ length: persona.puntos }, (_, i) => (
               <section key={i}>
                 <h2>Punto {i + 1}</h2>
@@ -98,7 +115,14 @@ export default function Panel({ datos }: { datos: Titular[] }) {
                   const texto = (
                     <>
                       <b>Cuota {r.anio}</b>
-                      <span className="estado" data-estado={r.estado}>
+                      <span
+                        className="estado"
+                        data-estado={
+                          r.estado === "Pendiente" && r.abonado
+                            ? "Abono parcial"
+                            : r.estado
+                        }
+                      >
                         {r.estado}
                       </span>
                       {"valor" in r && <strong>{cop(r.valor)}</strong>}
@@ -144,8 +168,26 @@ export default function Panel({ datos }: { datos: Titular[] }) {
               </strong>
             </div>
             {cobrar ? (
-              <p>Simulación. No se guarda ningún pago ni se emiten recibos.</p>
+              <>
+                <p>Simulación sin valor contable. Se borra al recargar.</p>
+                {items.length > 0 && (
+                  <Caja
+                    key={items.join(",")}
+                    t={persona}
+                    rol={rol}
+                    recibos={recibos}
+                    cuotas={persona.registros.flatMap((r, i) =>
+                      items.includes(i) && r.estado === "Pendiente" ? [r] : [],
+                    )}
+                    guardar={(r) => {
+                      guardar([r, ...recibos]);
+                      ir("Más");
+                    }}
+                  />
+                )}
+              </>
             ) : (
+              cobra(rol) &&
               pendiente(persona.registros) > 0 && (
                 <Button onClick={() => ir("Cobrar", persona)}>
                   Simular cobro <ArrowRight />
@@ -155,11 +197,41 @@ export default function Panel({ datos }: { datos: Titular[] }) {
           </>
         ) : vista === "Más" ? (
           <section>
+            <div className="caja">
+              <label>
+                Rol de prueba
+                <select
+                  value={rol}
+                  onChange={(e) => asignar(e.target.value as Rol)}
+                >
+                  <option value="tesorero">Tesorero</option>
+                  <option value="contador">Contador</option>
+                  <option value="admin">Administrador</option>
+                  <option value="consulta">Consulta</option>
+                </select>
+              </label>
+            </div>
+            <h2>Recibos de prueba</h2>
+            {!recibos.length && <p>Aún no hay recibos.</p>}
+            {recibos.map((r) => (
+              <Comprobante
+                key={r.numero}
+                r={r}
+                rol={rol}
+                revertir={(motivo) =>
+                  guardar(
+                    recibos.map((x) =>
+                      x === r ? anular(x, rol, motivo, new Date()) : x,
+                    ),
+                  )
+                }
+              />
+            ))}
             <h2>Sobre esta versión</h2>
             <p>
               Explora el padrón ficticio y selecciona cuotas para practicar. No
-              ingreses datos personales. La simulación se borra al salir de la
-              ficha.
+              ingreses datos personales. La simulación se borra al recargar la
+              página.
             </p>
             <h2>Cómo leer la ficha</h2>
             <p>
@@ -180,12 +252,14 @@ export default function Panel({ datos }: { datos: Titular[] }) {
                     {datos.reduce((n, t) => n + t.puntos, 0)} puntos
                   </p>
                 </div>
-                <Button
-                  className="bg-white text-sea hover:bg-cyan-50"
-                  onClick={() => ir("Cobrar")}
-                >
-                  Simular cobro <ArrowRight />
-                </Button>
+                {cobra(rol) && (
+                  <Button
+                    className="bg-white text-sea hover:bg-cyan-50"
+                    onClick={() => ir("Cobrar")}
+                  >
+                    Simular cobro <ArrowRight />
+                  </Button>
+                )}
               </div>
             ) : vista === "Cartera" ? (
               <div className="total">

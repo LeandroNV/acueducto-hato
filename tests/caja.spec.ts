@@ -1,0 +1,29 @@
+import { test, expect } from "@playwright/test";
+test("abono, vueltas, cambio de rol y reversión", async ({ page: p }) => {
+  await p.setViewportSize({ width: 320, height: 780 });
+  await p.goto("/");
+  const boton = (name: string | RegExp) => p.getByRole("button", { name });
+  await boton("Cobrar").click();
+  await boton(/Elena/).click();
+  for (const c of await p.getByRole("checkbox").all()) await c.check();
+  await p.getByLabel("Dinero recibido").fill("120000");
+  await p.getByLabel("Valor a abonar").fill("100000");
+  await expect(p.getByLabel(/Punto 1 · 2024/)).toHaveValue("65000");
+  await expect(p.getByLabel(/Punto 1 · 2025/)).toHaveValue("35000");
+  await expect(p.locator(".balance")).toContainText("20.000");
+  expect(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBe(true);
+  await boton("Revisar abono").click();
+  await boton("Confirmar simulación").click();
+  await expect(boton("Anular recibo")).toHaveCount(0);
+  await p.getByLabel("Rol de prueba").selectOption("contador");
+  await expect(boton("Cobrar")).toHaveCount(0);
+  await boton("Anular recibo").click();
+  await expect(boton("Confirmar anulación")).toBeDisabled();
+  await p.getByLabel("Motivo obligatorio").fill("Duplicado");
+  await boton("Confirmar anulación").click();
+  await expect(p.locator("article")).toContainText("Duplicado");
+  await boton("Cartera").click();
+  await expect(boton(/Elena/)).toContainText("195.000");
+});
