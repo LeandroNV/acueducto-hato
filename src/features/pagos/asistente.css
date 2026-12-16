@@ -1,0 +1,555 @@
+html:has(.asistente[open]) {
+  overflow: hidden;
+  scroll-padding: 0;
+}
+.asistente::backdrop {
+  background: #071f26a8;
+  backdrop-filter: blur(4px);
+}
+.asistente[open] {
+  --pad: clamp(1rem, 4vw, 1.6rem);
+  --alto: 100dvh;
+
+  position: fixed;
+  inset: auto;
+  margin: 0;
+  top: calc(var(--inicio, 0px) + var(--alto));
+  left: 50%;
+  transform: translate(-50%, -100%);
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: min(100%, 34rem);
+  height: min(var(--alto), 44rem);
+  max-width: none;
+  max-height: none;
+  border: 0;
+  border-radius: 1.5rem 1.5rem 0 0;
+  overflow: hidden;
+  background: white;
+  color: #133c3b;
+  line-height: 1.32;
+  font-size: 1.125rem;
+  font-variant-numeric: tabular-nums;
+  box-shadow: 0 24px 88px #061c243b;
+  container-type: size;
+}
+.guia {
+  position: relative;
+  background: #074e52;
+  color: white;
+  padding: 1rem var(--pad);
+}
+.identidad,
+.cliente {
+  padding-right: 2.75rem;
+}
+.identidad {
+  display: flex;
+  align-items: center;
+  gap: 0.45rem;
+  font-size: 0.96rem;
+  color: #c7f4e8;
+  font-weight: 750;
+}
+.identidad svg {
+  width: 1.2rem;
+  height: 1.2rem;
+}
+.cliente {
+  font-size: 1.35rem;
+  font-weight: 850;
+  margin-top: 0.15rem;
+}
+.salir {
+  position: absolute;
+  right: 0.6rem;
+  top: 0.55rem;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  width: 3rem;
+  height: 3rem;
+  background: #ffffff18;
+}
+.salir:hover {
+  background: #ffffff30;
+}
+.guia ol {
+  display: flex;
+  margin-top: 1rem;
+  position: relative;
+  isolation: isolate;
+}
+.guia li {
+  border: 0;
+  display: flex;
+  align-items: center;
+  flex-direction: column;
+  gap: 0.3rem;
+  width: 25%;
+  font-size: 0.93rem;
+  font-weight: 650;
+  color: #e2f3f1;
+}
+.guia li span {
+  border-radius: 50%;
+  border: 1px solid #9bcac7;
+  width: 1.9rem;
+  height: 1.9rem;
+  display: grid;
+  place-items: center;
+  background: #074e52;
+  font-weight: 850;
+}
+.guia li + li:before {
+  content: "";
+  position: absolute;
+  top: 0.94rem;
+  transform: translateX(-50%);
+  height: 2px;
+  background: #639799;
+  width: 25%;
+  z-index: -1;
+}
+.guia [aria-current] {
+  color: #ffdb96;
+  font-weight: 900;
+}
+.guia [aria-current] span {
+  background: #ffda90;
+  border-color: #ffda90;
+  color: #163c3b;
+}
+.guia .listo span {
+  background: #aff3df;
+  color: #074e52;
+  border-color: #aff3df;
+}
+.paisaje {
+  display: none;
+}
+.etapa {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr) auto;
+  min-height: 0;
+  min-width: 0;
+}
+.contenido {
+  overflow: auto;
+  overscroll-behavior: contain;
+  padding: 1.35rem var(--pad) 0.8rem;
+  scroll-padding: 0.75rem;
+}
+.contenido h2 {
+  font-size: 1.55rem;
+  letter-spacing: -0.035em;
+  font-weight: 850;
+  margin: 0 0 0.65rem;
+  line-height: 1.2;
+  outline: none;
+  box-shadow: none;
+}
+.pista {
+  font-size: 1.025rem;
+  color: #425f60;
+  margin: 0.5rem 0 0.85rem;
+}
+.seleccion {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  align-items: center;
+  gap: 0.8rem;
+  border: 1.5px solid #94aaa7;
+  padding: 0.7rem 0.9rem;
+  border-radius: 0.9rem;
+  margin-top: 0.65rem;
+}
+.seleccion:has(:checked) {
+  border-color: #07746e;
+  box-shadow: inset 0 0 0 1px #07746e;
+  background: #e6f7ef;
+}
+.seleccion input {
+  width: 1.5rem;
+  height: 1.5rem;
+  accent-color: #07635e;
+}
+.asistente small {
+  font-size: 1rem;
+  color: #435e5d;
+  font-weight: 600;
+  display: block;
+}
+.campo,
+.reparto {
+  display: block;
+  font-weight: 750;
+  font-size: 1.045rem;
+  margin-top: 0.85rem;
+}
+.campo input,
+.campo select,
+.reparto input {
+  display: block;
+  width: 100%;
+  min-width: 0;
+  min-height: 3rem;
+  border: 1.5px solid #718e8a;
+  border-radius: 0.7rem;
+  padding: 0.5rem 0.75rem;
+  margin-top: 0.25rem;
+  background: #fff;
+  color: #123f40;
+  font-size: 1.2rem;
+  font-weight: 750;
+}
+.campo input::placeholder {
+  color: #526866;
+  opacity: 1;
+  font-weight: 550;
+}
+.reparto {
+  display: grid;
+  grid-template-columns: 1fr 42%;
+  align-items: center;
+  gap: 0.5rem;
+  margin-top: 0;
+  padding: 0.6rem 0;
+  border-bottom: 1px solid #d7e1df;
+}
+.reparto input {
+  text-align: right;
+  margin: 0;
+}
+.restaurar {
+  min-height: 3rem;
+  color: #075458;
+  text-decoration: underline;
+  font-weight: 750;
+  font-size: 1rem;
+}
+.asistente .balance {
+  margin-top: 0.8rem;
+  padding: 0.7rem 0.85rem;
+  background: #eef6f2;
+}
+.asistente .balance p,
+.detalle p,
+.sumario {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.5rem;
+  padding: 0.35rem 0;
+  flex-wrap: nowrap;
+  font-size: 1.05rem;
+}
+.asistente .balance b,
+.detalle b,
+.sumario b {
+  white-space: nowrap;
+}
+.detalle p {
+  border-bottom: 1px solid #dae5e2;
+}
+.aviso {
+  color: #922d16;
+  font-weight: 750;
+  margin: 0.4rem 0;
+  font-size: 1rem;
+}
+.etapa footer {
+  padding: 0.8rem var(--pad) max(1rem, env(safe-area-inset-bottom));
+  border-top: 1px solid #d4e2df;
+  background: #f7faf9;
+}
+.sumario {
+  font-size: 1.05rem;
+  font-weight: 700;
+  padding: 0 0 0.7rem;
+}
+.sumario b {
+  font-size: 1.45rem;
+  color: #075458;
+  font-weight: 900;
+}
+.acciones {
+  display: grid;
+  grid-template-columns: 2fr 3fr;
+  gap: 0.7rem;
+}
+.acciones button {
+  border: 1px solid #76938e;
+  border-radius: 0.8rem;
+  min-height: 3.25rem;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.4rem;
+  font-weight: 800;
+  background: white;
+  color: #074e52;
+  padding: 0.45rem;
+}
+.acciones button:last-child {
+  color: white;
+  background: #07605c;
+  border-color: #07605c;
+}
+.acciones button:disabled {
+  background: #d8e4df;
+  color: #415b58;
+  border-color: transparent;
+  cursor: default;
+}
+.acciones button:enabled:hover {
+  box-shadow: inset 0 0 0 2px #53aca2;
+}
+.acciones button svg {
+  width: 1.25rem;
+}
+@media (min-width: 36rem) {
+  .asistente[open] {
+    top: calc(var(--inicio, 0px) + var(--alto) / 2);
+    transform: translate(-50%, -50%);
+    border-radius: 1.5rem;
+    height: min(calc(var(--alto) - 2rem), 44rem);
+  }
+}
+@media (min-width: 46rem) {
+  .asistente[open] {
+    width: min(56rem, 96vw);
+    grid-template-columns: 32% 68%;
+    grid-template-rows: minmax(0, 1fr);
+    height: min(38rem, calc(var(--alto) - 2rem));
+    --pad: clamp(1.5rem, 3vw, 2.4rem);
+  }
+  .guia {
+    padding: 2rem 1.5rem;
+    isolation: isolate;
+    overflow: auto;
+  }
+  .identidad,
+  .cliente {
+    padding: 0;
+  }
+  .cliente {
+    margin-top: 0.65rem;
+    font-size: 1.55rem;
+  }
+  .salir {
+    position: fixed;
+    top: 1.1rem;
+    right: 1rem;
+    background: #eef5f3;
+    color: #134745;
+  }
+  .salir:hover {
+    background: #d9eae5;
+  }
+  .guia ol {
+    flex-direction: column;
+    margin-top: 2rem;
+  }
+  .guia li {
+    width: auto;
+    flex-direction: row;
+    font-size: 1.12rem;
+    gap: 1rem;
+    position: relative;
+    height: 3.9rem;
+  }
+  .guia li span {
+    width: 2.25rem;
+    height: 2.25rem;
+  }
+  .guia li + li:before {
+    height: 100%;
+    width: 2px;
+    top: -50%;
+    left: 1.125rem;
+  }
+  .paisaje {
+    display: block;
+    position: absolute;
+    bottom: 0;
+    left: 0;
+    width: 100%;
+    height: 25%;
+    z-index: -1;
+  }
+  .contenido {
+    padding-top: 2rem;
+  }
+  .contenido h2 {
+    font-size: 1.85rem;
+    padding-right: 2.5rem;
+  }
+  .pista {
+    font-size: 1.125rem;
+    margin-bottom: 1.4rem;
+  }
+  .seleccion {
+    padding: 1rem 1.15rem;
+    gap: 1.1rem;
+    margin-top: 0.85rem;
+  }
+  .etapa footer {
+    padding: 1.1rem var(--pad) 1.5rem;
+  }
+  .sumario {
+    font-size: 1.15rem;
+  }
+  .sumario b {
+    font-size: 1.7rem;
+  }
+}
+@container (width < 560px) and (height < 670px) {
+  .contenido {
+    padding-top: 0.85rem;
+  }
+  .contenido h2 {
+    font-size: 1.4rem;
+    margin-bottom: 0.4rem;
+  }
+  .pista {
+    margin: 0.35rem 0 0.55rem;
+  }
+  .seleccion {
+    margin-top: 0.45rem;
+    padding: 0.5rem 0.7rem;
+  }
+  .campo {
+    margin-top: 0.5rem;
+  }
+  .etapa footer {
+    padding-top: 0.5rem;
+    padding-bottom: max(0.65rem, env(safe-area-inset-bottom));
+  }
+  .sumario {
+    padding-bottom: 0.4rem;
+  }
+  .asistente .balance {
+    margin-top: 0.45rem;
+    padding: 0.45rem 0.6rem;
+  }
+  .asistente .balance p,
+  .detalle p {
+    padding: 0.2rem 0;
+  }
+  .reparto {
+    padding: 0.4rem 0;
+  }
+}
+@container (width < 560px) and (height < 670px) {
+  .guia {
+    padding-block: 0.55rem;
+  }
+  .guia ol {
+    margin-top: 0.55rem;
+  }
+  .identidad {
+    display: none;
+  }
+  .cliente {
+    font-size: 1.15rem;
+  }
+  .salir {
+    top: 0;
+  }
+}
+@container (width < 360px) {
+  .acciones button:first-child svg {
+    display: none;
+  }
+  .acciones {
+    gap: 0.45rem;
+  }
+  .acciones button {
+    font-size: 1rem;
+  }
+  .seleccion {
+    gap: 0.45rem;
+    padding: 0.45rem;
+  }
+  .guia li {
+    font-size: 0.85rem;
+  }
+  .sumario b {
+    font-size: 1.23rem;
+  }
+}
+@container (height < 530px) {
+  .guia ol,
+  .paisaje,
+  .identidad {
+    display: none;
+  }
+  .guia {
+    padding-block: 0.5rem;
+  }
+  .cliente {
+    font-size: 1.05rem;
+  }
+  .contenido h2 .sr-only {
+    position: static;
+    width: auto;
+    height: auto;
+    clip: auto;
+    white-space: normal;
+    font-size: 1rem;
+  }
+  .contenido h2 {
+    font-size: 1.15rem;
+  }
+  .sumario {
+    padding-bottom: 0.15rem;
+    font-size: 0.95rem;
+  }
+  .sumario b {
+    font-size: 1.1rem;
+  }
+}
+@media (prefers-reduced-motion: no-preference) {
+  .contenido {
+    animation: entrada 0.18s ease-out;
+  }
+  @keyframes entrada {
+    from {
+      opacity: 0.3;
+      transform: translateY(5px);
+    }
+  }
+}
+
+@container (width < 560px) and (height < 600px) {
+  .campo input,
+  .campo select {
+    min-height: 44px;
+    padding-block: 0.32rem;
+    margin-top: 0.1rem;
+  }
+  .campo {
+    margin-top: 0.32rem;
+  }
+  .contenido {
+    padding-block: 0.6rem;
+  }
+  .contenido h2 {
+    margin-bottom: 0.25rem;
+  }
+}
+@container (width >= 560px) and (height < 575px) {
+  .contenido {
+    padding-top: 1rem;
+  }
+  .guia ol {
+    margin-top: 0.5rem;
+  }
+  .paisaje {
+    display: none;
+  }
+  .etapa footer {
+    padding-block: 0.55rem;
+  }
+}

@@ -24,10 +24,15 @@ for (const width of [320, 360, 1280]) {
     await verificar();
     await page.getByRole("button", { name: "Simular cobro" }).click();
     await page.getByRole("checkbox").first().check();
-    await expect(page.getByRole("status")).toContainText("65.000");
+    await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+      "65.000",
+    );
     await page.getByRole("checkbox").last().check();
-    await expect(page.getByRole("status")).toContainText("130.000");
+    await expect(page.getByRole("dialog").getByRole("status")).toContainText(
+      "130.000",
+    );
     await verificar();
+    await page.keyboard.press("Escape");
     await page.getByRole("button", { name: "Cartera" }).click();
     await expect(page.getByRole("status")).toContainText("3 resultados");
   });

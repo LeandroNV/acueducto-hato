@@ -37,13 +37,17 @@ export default function Panel({ datos: base }: { datos: Titular[] }) {
   const [vista, cambiar] = useState<Vista>("Inicio");
   const [q, filtrar] = useState("");
   const [persona, abrir] = useState<Titular>();
-  const [items, marcar] = useState<number[]>([]);
+  const [cliente, cobrarA] = useState<Titular>();
   const titulo = useRef<HTMLHeadingElement>(null);
   function ir(v: Vista, t?: Titular) {
+    if (v === "Cobrar" && t) {
+      cobrarA(t);
+      return;
+    }
     if (v !== vista) filtrar("");
     cambiar(v);
     abrir(t);
-    marcar([]);
+
     requestAnimationFrame(() => {
       window.scrollTo(0, 0);
       titulo.current?.focus();
@@ -96,11 +100,7 @@ export default function Panel({ datos: base }: { datos: Titular[] }) {
         </h1>
         {persona ? (
           <>
-            <p>
-              {cobrar
-                ? "Selecciona las cuotas que quieres simular."
-                : "Historial por punto"}
-            </p>
+            <p>Historial por punto</p>
             {!!persona.credito && (
               <p>
                 Saldo a favor <b>{cop(persona.credito)}</b>
@@ -110,8 +110,7 @@ export default function Panel({ datos: base }: { datos: Titular[] }) {
               <section key={i}>
                 <h2>Punto {i + 1}</h2>
                 {persona.registros.map((r, j) => {
-                  if (r.punto !== i + 1 || (cobrar && r.estado !== "Pendiente"))
-                    return null;
+                  if (r.punto !== i + 1) return null;
                   const texto = (
                     <>
                       <b>Cuota {r.anio}</b>
@@ -128,71 +127,22 @@ export default function Panel({ datos: base }: { datos: Titular[] }) {
                       {"valor" in r && <strong>{cop(r.valor)}</strong>}
                     </>
                   );
-                  return cobrar ? (
-                    <label key={j} className="fila">
-                      <input
-                        type="checkbox"
-                        checked={items.includes(j)}
-                        onChange={(e) =>
-                          marcar(
-                            e.target.checked
-                              ? [...items, j]
-                              : items.filter((x) => x !== j),
-                          )
-                        }
-                      />
-                      {texto}
-                    </label>
-                  ) : (
+                  return (
                     <div key={j} className="fila">
                       {texto}
                     </div>
                   );
                 })}
-                {cobrar &&
-                  !persona.registros.some(
-                    (r) => r.punto === i + 1 && r.estado === "Pendiente",
-                  ) && <p>Sin cuotas pendientes registradas.</p>}
               </section>
             ))}
             <div className="total" role="status">
-              {cobrar ? "Total seleccionado" : "Total pendiente"}{" "}
-              <strong>
-                {cop(
-                  pendiente(
-                    persona.registros.filter(
-                      (_, j) => !cobrar || items.includes(j),
-                    ),
-                  ),
-                )}
-              </strong>
+              Total pendiente{" "}
+              <strong>{cop(pendiente(persona.registros))}</strong>
             </div>
-            {cobrar ? (
-              <>
-                <p>Simulación sin valor contable. Se borra al recargar.</p>
-                {items.length > 0 && (
-                  <Caja
-                    key={items.join(",")}
-                    t={persona}
-                    rol={rol}
-                    recibos={recibos}
-                    cuotas={persona.registros.flatMap((r, i) =>
-                      items.includes(i) && r.estado === "Pendiente" ? [r] : [],
-                    )}
-                    guardar={(r) => {
-                      guardar([r, ...recibos]);
-                      ir("Más");
-                    }}
-                  />
-                )}
-              </>
-            ) : (
-              cobra(rol) &&
-              pendiente(persona.registros) > 0 && (
-                <Button onClick={() => ir("Cobrar", persona)}>
-                  Simular cobro <ArrowRight />
-                </Button>
-              )
+            {cobra(rol) && pendiente(persona.registros) > 0 && (
+              <Button onClick={() => cobrarA(persona)}>
+                Simular cobro <ArrowRight />
+              </Button>
             )}
           </>
         ) : vista === "Más" ? (
@@ -321,6 +271,19 @@ export default function Panel({ datos: base }: { datos: Titular[] }) {
           </>
         )}
       </main>
+      {cliente && (
+        <Caja
+          t={cliente}
+          rol={rol}
+          recibos={recibos}
+          cerrar={() => cobrarA(undefined)}
+          guardar={(r) => {
+            guardar([r, ...recibos]);
+            cobrarA(undefined);
+            ir("Más");
+          }}
+        />
+      )}
     </>
   );
 }

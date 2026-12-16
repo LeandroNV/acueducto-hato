@@ -6,15 +6,18 @@ test("abono, vueltas, cambio de rol y reversión", async ({ page: p }) => {
   await boton("Cobrar").click();
   await boton(/Elena/).click();
   for (const c of await p.getByRole("checkbox").all()) await c.check();
+  await boton("Siguiente").click();
   await p.getByLabel("Dinero recibido").fill("120000");
   await p.getByLabel("Valor a abonar").fill("100000");
+  await boton("Siguiente").click();
   await expect(p.getByLabel(/Punto 1 · 2024/)).toHaveValue("65000");
   await expect(p.getByLabel(/Punto 1 · 2025/)).toHaveValue("35000");
+  await boton("Siguiente").click();
   await expect(p.locator(".balance")).toContainText("20.000");
   expect(
     await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
   ).toBe(true);
-  await boton("Revisar abono").click();
+
   await boton("Confirmar simulación").click();
   await expect(boton("Anular recibo")).toHaveCount(0);
   await p.getByLabel("Rol de prueba").selectOption("contador");
