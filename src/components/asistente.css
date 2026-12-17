@@ -510,18 +510,6 @@ html:has(.asistente[open]) {
     font-size: 1.1rem;
   }
 }
-@media (prefers-reduced-motion: no-preference) {
-  .contenido {
-    animation: entrada 0.18s ease-out;
-  }
-  @keyframes entrada {
-    from {
-      opacity: 0.3;
-      transform: translateY(5px);
-    }
-  }
-}
-
 @container (width < 560px) and (height < 600px) {
   .campo input,
   .campo select {
