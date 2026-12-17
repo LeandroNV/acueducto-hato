@@ -20,7 +20,6 @@ import {
   ReceiptText,
   Search,
   ChevronRight,
-  ArrowLeft,
   Droplets,
   ArrowRight,
 } from "lucide-react";
@@ -142,13 +141,12 @@ export default function Panel({
   const [vista, cambiar] = useState<Vista>("Inicio");
   const [filtro, seleccionarFiltro] = useState<Filtro>("Todos");
   const [detalle, mostrarDetalle] = useState<Titular>();
-  const inicio = vista === "Inicio";
+  const permiteFiltros = vista === "Inicio" || vista === "Titulares";
   const [q, filtrar] = useState("");
-  const [persona, abrir] = useState<Titular>();
   const [cliente, cobrarA] = useState<Titular>();
   const titulo = useRef<HTMLHeadingElement>(null);
   function ir(v: Vista, t?: Titular) {
-    if (v === "Inicio" && t) {
+    if (t && v !== "Cobrar") {
       mostrarDetalle(t);
       return;
     }
@@ -156,9 +154,11 @@ export default function Panel({
       cobrarA(t);
       return;
     }
-    if (v !== vista) filtrar("");
+    if (v !== vista) {
+      filtrar("");
+      seleccionarFiltro("Todos");
+    }
     cambiar(v);
-    abrir(t);
 
     requestAnimationFrame(() => {
       window.scrollTo(0, 0);
@@ -177,7 +177,7 @@ export default function Panel({
     return (
       coincide(t, q) &&
       (!(cobrar || vista === "Cartera") || debe) &&
-      (!inicio ||
+      (!permiteFiltros ||
         filtro === "Todos" ||
         (filtro === "Pendientes" ? debe : !debe))
     );
@@ -207,49 +207,17 @@ export default function Panel({
           })}
         </nav>
       </aside>
-      <main className={inicio ? "inicio" : undefined}>
+      <main className={vista !== "Más" ? "columna-principal" : undefined}>
         <header>
           <span>Ramo · San Joaquín</span>
           <strong>
             {perfil ? "Sesión" : "Demo"} · {rol}
           </strong>
         </header>
-        {persona && (
-          <Button variant="outline" className="mb-5" onClick={() => ir(vista)}>
-            <ArrowLeft /> Volver a la lista
-          </Button>
-        )}
         <h1 tabIndex={-1} ref={titulo}>
-          {persona?.nombre ??
-            (vista === "Inicio" ? "Resumen del acueducto" : vista)}
+          {vista === "Inicio" ? "Resumen del acueducto" : vista}
         </h1>
-        {persona ? (
-          <>
-            <div className="ficha">
-              <div className="resumen">
-                <Paisaje />
-                <div>
-                  <p>Total pendiente</p>
-                  <strong>{cop(pendiente(persona.registros))}</strong>
-                  {!!persona.credito && (
-                    <p>
-                      Saldo a favor <b>{cop(persona.credito)}</b>
-                    </p>
-                  )}
-                </div>
-                {cobra(rol) && pendiente(persona.registros) > 0 && (
-                  <Button
-                    className="bg-white text-sea hover:bg-cyan-50"
-                    onClick={() => cobrarA(persona)}
-                  >
-                    Simular cobro <ArrowRight />
-                  </Button>
-                )}
-              </div>
-              <Puntos titular={persona} />
-            </div>{" "}
-          </>
-        ) : vista === "Más" ? (
+        {vista === "Más" ? (
           <section className="mas">
             <div className="preferencias">
               {perfil ? (
@@ -333,31 +301,31 @@ export default function Panel({
                 )}
               </div>
             ) : vista === "Cartera" ? (
-              <div className="resumen">
+              <div className="resumen resumen-inicio">
                 <Paisaje />
                 <div>
                   <p>Pendiente del padrón</p>
                   <strong>{cop(total)}</strong>
+                  <p>
+                    {conDeuda.length} de {datos.length} titulares con saldo
+                    pendiente
+                  </p>
                 </div>
               </div>
             ) : null}
-            <section
-              className={inicio ? "directorio directorio-inicio" : "directorio"}
-            >
+            <section className="directorio">
               <div>
                 <h2>
                   {cobrar
                     ? "Elige a quién cobrar"
                     : vista === "Cartera"
                       ? "Titulares con cuotas pendientes"
-                      : inicio
+                      : vista === "Inicio"
                         ? "Titulares"
-                        : "Buscar titular"}
+                        : "Padrón de titulares"}
                 </h2>
                 <label htmlFor="busqueda">
-                  {inicio
-                    ? "Buscar titular por nombre o cédula"
-                    : "Nombre o cédula de prueba"}
+                  Buscar titular por nombre o cédula
                 </label>
                 <div className="busqueda">
                   <Search aria-hidden />
@@ -369,11 +337,11 @@ export default function Panel({
                     onChange={(e) => filtrar(e.target.value)}
                   />
                 </div>
-                {inicio && (
+                {permiteFiltros && (
                   <div
                     role="group"
                     aria-label="Filtrar por saldo"
-                    className="filtros-inicio"
+                    className="filtros-saldo"
                   >
                     {filtros.map((opcion) => (
                       <button
@@ -387,10 +355,7 @@ export default function Panel({
                     ))}
                   </div>
                 )}
-                <p
-                  className={inicio ? "resultados-inicio" : "my-4"}
-                  role="status"
-                >
+                <p className="resultados-directorio" role="status">
                   {lista.length === 0
                     ? "Sin coincidencias. Revisa el nombre o la cédula."
                     : lista.length === 1
@@ -420,22 +385,13 @@ export default function Panel({
                             </small>
                           </span>
                           <span className="importe">
-                            {inicio ? (
-                              <>
-                                {deuda > 0 && <strong>{cop(deuda)}</strong>}
-                                <span
-                                  className="estado"
-                                  data-estado={deuda ? "Pendiente" : "Pagado"}
-                                >
-                                  {deuda ? "Pendiente" : "Al día"}
-                                </span>
-                              </>
-                            ) : (
-                              <>
-                                {deuda ? cop(deuda) : "Al día"}
-                                {deuda > 0 && <small>Pendiente</small>}
-                              </>
-                            )}
+                            {deuda > 0 && <strong>{cop(deuda)}</strong>}
+                            <span
+                              className="estado"
+                              data-estado={deuda ? "Pendiente" : "Pagado"}
+                            >
+                              {deuda ? "Pendiente" : "Al día"}
+                            </span>
                           </span>
                           <ChevronRight aria-hidden />
                         </button>

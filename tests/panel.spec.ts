@@ -3,6 +3,7 @@ import AxeBuilder from "@axe-core/playwright";
 for (const width of [320, 360, 1280]) {
   test("Consulta y simulación " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
     await page.goto("/");
     async function verificar() {
       expect(
@@ -21,6 +22,10 @@ for (const width of [320, 360, 1280]) {
     await page.getByRole("button", { name: "Titulares", exact: true }).click();
     await page.getByRole("searchbox").fill("rio");
     await page.getByRole("button", { name: /Amalia/ }).click();
+    await page
+      .getByRole("dialog")
+      .getByRole("button", { name: "Siguiente" })
+      .click();
     await expect(page.getByText("No aplica")).toBeVisible();
     await verificar();
     await page.getByRole("button", { name: "Simular cobro" }).click();
