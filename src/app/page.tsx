@@ -2,6 +2,7 @@ import Panel from "./panel";
 import { muestra } from "@/features/titulares/demo";
 import { perfil } from "@/features/acceso/sesion";
 import { leerPadronDev } from "@/infraestructura/appwrite/padron";
+import { leerRecibosDev } from "@/infraestructura/appwrite/caja";
 import { redirect } from "next/navigation";
 export const dynamic = "force-dynamic";
 export default async function Page() {
@@ -9,8 +10,10 @@ export default async function Page() {
   if (modo === "demo") return <Panel datos={muestra} />;
   const rol = await perfil();
   if (!rol || rol === "denegado") redirect("/acceso");
-  const datos = await leerPadronDev().catch(() => null);
-  if (!datos) {
+  const lectura = await Promise.all([leerPadronDev(), leerRecibosDev()]).catch(
+    () => null,
+  );
+  if (!lectura) {
     return (
       <main>
         <h1>Padrón no disponible</h1>
@@ -21,5 +24,6 @@ export default async function Page() {
       </main>
     );
   }
-  return <Panel datos={datos} perfil={rol} />;
+  const [datos, recibos] = lectura;
+  return <Panel datos={datos} perfil={rol} recibosPersistentes={recibos} />;
 }

@@ -30,18 +30,24 @@ export function cuenta(secret?: string) {
   else client.setKey(cfg.key);
   return new Account(client);
 }
-export async function perfil() {
+export async function identidad() {
   const cfg = config();
   const secret = (await cookies()).get(cookie)?.value;
   if (!cfg || !secret) return null;
   try {
     const user = cuenta(secret);
-    await user.get();
+    const cuentaActual = await user.get();
     const { memberships } = await user.listMemberships({
       queries: [Query.equal("teamId", cfg.team)],
     });
-    return rolAceptado(cfg.team, memberships) ?? "denegado";
+    const rol = rolAceptado(cfg.team, memberships);
+    return rol ? { id: cuentaActual.$id, rol } : "denegado";
   } catch {
     return null;
   }
+}
+
+export async function perfil() {
+  const actor = await identidad();
+  return actor === "denegado" ? actor : (actor?.rol ?? null);
 }

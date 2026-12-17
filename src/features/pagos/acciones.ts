@@ -1,0 +1,103 @@
+"use server";
+
+import { revalidatePath } from "next/cache";
+import { identidad } from "@/features/acceso/sesion";
+import {
+  ConflictoCaja,
+  guardarMovimiento,
+} from "@/infraestructura/appwrite/caja";
+import { leerPadronDev } from "@/infraestructura/appwrite/padron";
+import { anula, anular, aplicar, cobra, registrar } from "./dominio";
+import {
+  solicitudAnulacion,
+  solicitudCobro,
+  type ResultadoCaja,
+} from "./movimiento";
+
+const sinPermiso: ResultadoCaja = {
+  ok: false,
+  mensaje: "Tu sesión o tu rol no permite esta operación.",
+};
+function errorCaja(error: unknown): ResultadoCaja {
+  return {
+    ok: false,
+    mensaje:
+      error instanceof ConflictoCaja
+        ? error.message
+        : "No se pudo confirmar la operación. Reintenta desde este paso o comprueba el historial antes de iniciar otro cobro.",
+  };
+}
+
+export async function confirmarCobro(datos: unknown): Promise<ResultadoCaja> {
+  const actor = await identidad();
+  if (!actor || actor === "denegado" || !cobra(actor.rol)) return sinPermiso;
+  const entrada = solicitudCobro.safeParse(datos);
+  if (!entrada.success)
+    return { ok: false, mensaje: "Revisa los datos del cobro." };
+  const solicitud = entrada.data;
+
+  try {
+    await guardarMovimiento(solicitud, actor.id, "cobro", async (recibos) => {
+      const base = (await leerPadronDev()).find(
+        (t) => t.id === solicitud.titular,
+      );
+      if (!base) throw new ConflictoCaja("El titular ya no está disponible.");
+      try {
+        return registrar(
+          recibos,
+          actor.rol,
+          aplicar(base, recibos),
+          solicitud.lineas,
+          solicitud.metodo,
+          solicitud.recibido,
+          solicitud.objetivo,
+          solicitud.destino,
+          new Date(),
+        );
+      } catch (error) {
+        if (error instanceof Error && error.message === "El saldo cambió") {
+          throw new ConflictoCaja(
+            "El saldo cambió. Cierra el asistente y vuelve a seleccionar las cuotas.",
+          );
+        }
+        throw new ConflictoCaja(
+          "Revisa los importes y la distribución del abono.",
+        );
+      }
+    });
+    revalidatePath("/");
+    return { ok: true };
+  } catch (error) {
+    return errorCaja(error);
+  }
+}
+
+export async function confirmarAnulacion(
+  datos: unknown,
+): Promise<ResultadoCaja> {
+  const actor = await identidad();
+  if (!actor || actor === "denegado" || !anula(actor.rol)) return sinPermiso;
+  const entrada = solicitudAnulacion.safeParse(datos);
+  if (!entrada.success)
+    return { ok: false, mensaje: "Escribe un motivo válido." };
+  const solicitud = entrada.data;
+  try {
+    await guardarMovimiento(
+      solicitud,
+      actor.id,
+      "anulacion",
+      async (recibos) => {
+        const recibo = recibos.find((r) => r.numero === solicitud.numero);
+        if (!recibo || recibo.reverso)
+          throw new ConflictoCaja(
+            "El recibo ya está anulado o no está disponible.",
+          );
+        return anular(recibo, actor.rol, solicitud.motivo, new Date());
+      },
+    );
+    revalidatePath("/");
+    return { ok: true };
+  } catch (error) {
+    return errorCaja(error);
+  }
+}

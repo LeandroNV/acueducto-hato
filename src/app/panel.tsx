@@ -79,10 +79,12 @@ function Detalle({
   titular,
   cerrar,
   iniciarCobro,
+  persistente,
 }: {
   titular: Titular;
   cerrar: () => void;
   iniciarCobro?: () => void;
+  persistente: boolean;
 }) {
   const [paso, avanzar] = useState(0);
   const deuda = pendiente(titular.registros);
@@ -100,7 +102,13 @@ function Detalle({
         if (paso === 0) avanzar(1);
         else (iniciarCobro ?? cerrar)();
       }}
-      confirmar={iniciarCobro ? "Simular cobro" : "Cerrar ficha"}
+      confirmar={
+        iniciarCobro
+          ? persistente
+            ? "Registrar cobro"
+            : "Simular cobro"
+          : "Cerrar ficha"
+      }
       resumen={
         <>
           Total pendiente <b>{cop(deuda)}</b>
@@ -132,12 +140,16 @@ function Detalle({
 export default function Panel({
   datos: base,
   perfil,
+  recibosPersistentes,
 }: {
   datos: Titular[];
   perfil?: Rol;
+  recibosPersistentes?: Recibo[];
 }) {
   const [rol, asignar] = useState<Rol>(perfil ?? "tesorero");
-  const [recibos, guardar] = useState<Recibo[]>([]);
+  const [simulados, guardar] = useState<Recibo[]>([]);
+  const persistente = recibosPersistentes !== undefined;
+  const recibos = recibosPersistentes ?? simulados;
   const datos = base.map((t) => aplicar(t, recibos));
   const [vista, cambiar] = useState<Vista>("Inicio");
   const [filtro, seleccionarFiltro] = useState<Filtro>("Todos");
@@ -262,12 +274,13 @@ export default function Panel({
               </details>
             </div>
             <div className="historial">
-              <h2>Recibos de prueba</h2>
+              <h2>{persistente ? "Recibos de Dev" : "Recibos de prueba"}</h2>
               {!recibos.length && <p>Aún no hay recibos.</p>}
               {recibos.map((r) => (
                 <Comprobante
                   key={r.numero}
                   r={r}
+                  persistente={persistente}
                   rol={rol}
                   revertir={(motivo) =>
                     guardar(
@@ -298,7 +311,8 @@ export default function Panel({
                     className="bg-white text-sea hover:bg-cyan-50"
                     onClick={() => ir("Cobrar")}
                   >
-                    Simular cobro <ArrowRight />
+                    {persistente ? "Registrar cobro" : "Simular cobro"}{" "}
+                    <ArrowRight />
                   </Button>
                 )}
               </div>
@@ -423,6 +437,7 @@ export default function Panel({
       {detalle && (
         <Detalle
           titular={detalle}
+          persistente={persistente}
           cerrar={() => mostrarDetalle(undefined)}
           iniciarCobro={
             cobra(rol) && pendiente(detalle.registros) > 0
@@ -439,6 +454,11 @@ export default function Panel({
           t={cliente}
           rol={rol}
           recibos={recibos}
+          persistente={persistente}
+          alConfirmar={() => {
+            cobrarA(undefined);
+            ir("Más");
+          }}
           cerrar={() => cobrarA(undefined)}
           guardar={(r) => {
             guardar([r, ...recibos]);

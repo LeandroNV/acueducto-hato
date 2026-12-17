@@ -1,6 +1,6 @@
 # Acceso del personal
 
-La aplicación se inicia en modo demo con personas ficticias y cobros en memoria. El selector de roles existe solo para practicar. Ni el padrón ni los recibos están conectados a TablesDB. Al activar el acceso, los movimientos continúan siendo simulaciones.
+La aplicación se inicia en modo demo con personas ficticias y cobros en memoria. El selector de roles existe solo para practicar. El modo Appwrite habilita la lectura del padrón ficticio y la caja persistente exclusivamente en Acueducto Hato Dev.
 
 ## Activación en desarrollo
 
@@ -13,4 +13,4 @@ El proyecto principal está reservado. La creación de un entorno en el mismo pr
 
 ## Límites actuales
 
-Las pruebas locales cubren la resolución de roles y los recorridos de interfaz. No se han creado cuentas reales ni se han validado sesiones remotas. No introducir información personal en la demo. La clave de sesiones no debe utilizarse para administrar usuarios o datos.
+Las pruebas locales cubren la resolución de roles y los recorridos de interfaz. El acceso remoto se verificó con cuentas ficticias en Dev. No introducir información personal en la demo. La clave de sesiones no debe utilizarse para administrar usuarios o datos.

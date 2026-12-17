@@ -1,5 +1,7 @@
 import { Asistente } from "@/components/asistente";
-import { useState } from "react";
+import { confirmarAnulacion, confirmarCobro } from "./acciones";
+import { useRef, useState } from "react";
+import { useRouter } from "next/navigation";
 import { Button } from "@/components/ui/button";
 import { cop, type Titular } from "../titulares/dominio";
 import {
@@ -20,13 +22,22 @@ export function Caja({
   rol,
   recibos,
   guardar,
+  persistente,
+  alConfirmar,
 }: {
   cerrar: () => void;
   t: Titular;
   rol: Rol;
   recibos: Recibo[];
   guardar: (r: Recibo) => void;
+  persistente: boolean;
+  alConfirmar: () => void;
 }) {
+  const intento = useRef<string | undefined>(undefined);
+  const enviando = useRef(false);
+  const [ocupado, ocupar] = useState(false);
+  const [fallo, indicarFallo] = useState("");
+  const router = useRouter();
   const [efectivo, dinero] = useState("");
   const [abono, abonar] = useState("");
   const [metodo, medio] = useState<Metodo>("Efectivo");
@@ -77,10 +88,38 @@ export function Caja({
   const extra = recibido - objetivo;
   const aviso =
     paso === 1 && efectivo && !importeValido ? error : paso === 2 ? error : "";
-  function continuar() {
-    if (invalido) return;
+  async function continuar() {
+    if (invalido || enviando.current) return;
     if (paso < 3) {
       avanzar(paso + 1);
+      return;
+    }
+    if (persistente) {
+      intento.current ??= crypto.randomUUID();
+      enviando.current = true;
+      ocupar(true);
+      indicarFallo("");
+      try {
+        const resultado = await confirmarCobro({
+          intento: intento.current,
+          titular: t.id,
+          lineas,
+          metodo,
+          recibido,
+          objetivo,
+          destino: opcion,
+        });
+        if (resultado.ok) alConfirmar();
+        else {
+          indicarFallo(resultado.mensaje);
+          router.refresh();
+        }
+      } catch {
+        indicarFallo("No se pudo confirmar. Reintenta desde este mismo paso.");
+      } finally {
+        enviando.current = false;
+        ocupar(false);
+      }
       return;
     }
     guardar(
@@ -99,16 +138,26 @@ export function Caja({
   }
   return (
     <Asistente
-      nombre="Cobro de prueba"
+      nombre={persistente ? "Cobro en Dev" : "Cobro de prueba"}
       cliente={t.nombre}
       pasos={pasos}
       titulos={titulos}
       paso={paso}
-      anterior={() => avanzar(paso - 1)}
+      anterior={() => {
+        if (!enviando.current) avanzar(paso - 1);
+      }}
       continuar={continuar}
-      cerrar={cerrar}
-      invalido={invalido}
-      confirmar="Confirmar simulación"
+      cerrar={() => {
+        if (!enviando.current) cerrar();
+      }}
+      invalido={invalido || ocupado}
+      confirmar={
+        ocupado
+          ? "Guardando…"
+          : persistente
+            ? "Confirmar cobro"
+            : "Confirmar simulación"
+      }
       resumen={
         <>
           {" "}
@@ -248,7 +297,12 @@ export function Caja({
       )}
       {paso === 3 && resumen && (
         <>
-          <p className="pista">{metodo} · Simulación sin valor contable</p>
+          <p className="pista">
+            {metodo} ·{" "}
+            {persistente
+              ? "Datos de prueba de Dev"
+              : "Simulación sin valor contable"}
+          </p>
           <div className="detalle">
             {lineas.map((l) => (
               <p key={l.punto + "-" + l.anio}>
@@ -278,6 +332,11 @@ export function Caja({
           {aviso}
         </p>
       )}
+      {fallo && (
+        <p className="aviso" role="alert">
+          {fallo}
+        </p>
+      )}
     </Asistente>
   );
 }
@@ -287,23 +346,67 @@ export function Comprobante({
   r,
   rol,
   revertir,
+  persistente,
 }: {
   r: Recibo;
   rol: Rol;
   revertir: (motivo: string) => void;
+  persistente: boolean;
 }) {
+  const intento = useRef<string | undefined>(undefined);
+  const enviando = useRef(false);
+  const [ocupado, ocupar] = useState(false);
+  const [fallo, indicarFallo] = useState("");
+  const router = useRouter();
   const [motivo, escribir] = useState("");
   const [paso, cambiar] = useState<number | null>(null);
   function cerrar() {
+    if (enviando.current) return;
+    intento.current = undefined;
+    indicarFallo("");
     cambiar(null);
     escribir("");
+  }
+  async function continuar() {
+    if (enviando.current) return;
+    if (paso === 0) {
+      cambiar(1);
+      return;
+    }
+    if (!persistente) {
+      revertir(motivo);
+      return;
+    }
+    intento.current ??= crypto.randomUUID();
+    enviando.current = true;
+    ocupar(true);
+    indicarFallo("");
+    try {
+      const resultado = await confirmarAnulacion({
+        intento: intento.current,
+        numero: r.numero,
+        motivo,
+      });
+      if (resultado.ok) cambiar(null);
+      else {
+        indicarFallo(resultado.mensaje);
+        router.refresh();
+      }
+    } catch {
+      indicarFallo(
+        "No se pudo confirmar la anulación. Reintenta desde este paso.",
+      );
+    } finally {
+      enviando.current = false;
+      ocupar(false);
+    }
   }
   return (
     <article className="caja recibo">
       <div className="recibo-top">
         <h3>Recibo {r.numero}</h3>
         <span className="estado" data-estado={r.reverso ? "Anulado" : "Pagado"}>
-          {r.reverso ? "Anulado" : "Simulado"}
+          {r.reverso ? "Anulado" : persistente ? "Registrado" : "Simulado"}
         </span>
       </div>
       <div>
@@ -351,16 +454,20 @@ export function Comprobante({
             {paso !== null && (
               <Asistente
                 peligro
-                nombre="Anulación de prueba"
+                nombre={
+                  persistente ? "Anulación en Dev" : "Anulación de prueba"
+                }
                 cliente={r.nombre}
                 pasos={["Motivo", "Revisión"]}
                 titulos={["¿Por qué lo anulas?", "Confirma la anulación"]}
                 paso={paso}
-                anterior={() => cambiar(0)}
-                continuar={() => (paso === 0 ? cambiar(1) : revertir(motivo))}
+                anterior={() => {
+                  if (!enviando.current) cambiar(0);
+                }}
+                continuar={continuar}
                 cerrar={cerrar}
-                invalido={!motivo.trim()}
-                confirmar="Confirmar anulación"
+                invalido={!motivo.trim() || ocupado}
+                confirmar={ocupado ? "Guardando…" : "Confirmar anulación"}
                 resumen={
                   <>
                     Abono a revertir <b>{cop(r.aplicado)}</b>
@@ -406,6 +513,11 @@ export function Comprobante({
                       " del saldo a favor."}{" "}
                   El recibo quedará marcado como anulado.
                 </p>
+                {fallo && (
+                  <p className="aviso" role="alert">
+                    {fallo}
+                  </p>
+                )}
               </Asistente>
             )}
           </>
