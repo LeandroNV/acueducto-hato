@@ -38,7 +38,8 @@ export async function confirmarCobro(datos: unknown): Promise<ResultadoCaja> {
 
   try {
     await guardarMovimiento(solicitud, actor.id, "cobro", async (recibos) => {
-      const base = (await leerPadronDev()).find(
+      const ahora = new Date();
+      const base = (await leerPadronDev(ahora)).titulares.find(
         (t) => t.id === solicitud.titular,
       );
       if (!base) throw new ConflictoCaja("El titular ya no está disponible.");
@@ -54,7 +55,7 @@ export async function confirmarCobro(datos: unknown): Promise<ResultadoCaja> {
             solicitud.recibido,
             solicitud.objetivo,
             solicitud.destino,
-            new Date(),
+            ahora,
           ),
         };
       } catch (error) {

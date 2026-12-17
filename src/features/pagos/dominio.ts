@@ -13,7 +13,7 @@ function pesos(n: number) {
 }
 export function saldo(tarifaVigente: number, abonado: number, cerrada = false) {
   if (cerrada) return 0;
-  return pesos(pesos(tarifaVigente) - pesos(abonado));
+  return Math.max(0, pesos(tarifaVigente) - pesos(abonado));
 }
 export type Cuota = { punto: number; anio: number; valor: number };
 export type Metodo = "Efectivo" | "Nequi" | "Transferencia";
@@ -116,19 +116,60 @@ export function anular(
     reverso: { motivo: motivo.trim(), fecha: ahora.toISOString(), rol },
   };
 }
+function importePendiente(
+  tarifa: number,
+  pagos: { recibo: Recibo; linea: Linea }[],
+) {
+  const ordenados = [...pagos].sort(
+    (a, b) =>
+      a.recibo.fecha.localeCompare(b.recibo.fecha) ||
+      Number(a.recibo.numero.replace("-", "")) -
+        Number(b.recibo.numero.replace("-", "")),
+  );
+  const abonado = ordenados.reduce(
+    (total, p) => (p.recibo.reverso ? total : total + p.linea.abono),
+    0,
+  );
+  const cierreValido = ordenados.some(({ recibo, linea }, indice) => {
+    if (recibo.reverso || linea.abono !== linea.valor) return false;
+    const abonosEnElCierre = ordenados
+      .slice(0, indice)
+      .reduce(
+        (total, anterior) =>
+          !anterior.recibo.reverso ||
+          anterior.recibo.reverso.fecha >= recibo.fecha
+            ? total + anterior.linea.abono
+            : total,
+        0,
+      );
+    return abonado >= abonosEnElCierre + linea.valor;
+  });
+  return { abonado, valor: cierreValido ? 0 : saldo(tarifa, abonado) };
+}
 export function aplicar(t: Titular, recibos: Recibo[]): Titular {
-  const vigentes = recibos.filter((r) => !r.reverso && r.id === t.id);
-  const credito = vigentes.reduce((s, r) => pesos(s + r.credito), 0);
+  const propios = recibos.filter((r) => r.id === t.id);
+  const credito = propios.reduce(
+    (s, r) => (r.reverso ? s : pesos(s + r.credito)),
+    0,
+  );
+  const pagos = new Map<string, { recibo: Recibo; linea: Linea }[]>();
+  for (const recibo of propios) {
+    for (const linea of recibo.lineas) {
+      const clave = linea.punto + "-" + linea.anio;
+      const previos = pagos.get(clave) ?? [];
+      previos.push({ recibo, linea });
+      pagos.set(clave, previos);
+    }
+  }
   return {
     ...t,
     credito,
     registros: t.registros.map((r) => {
       if (r.estado !== "Pendiente") return r;
-      const abonado = vigentes
-        .flatMap((v) => v.lineas)
-        .filter((l) => l.punto === r.punto && l.anio === r.anio)
-        .reduce((s, l) => s + l.abono, 0);
-      const valor = saldo(r.valor, abonado);
+      const { abonado, valor } = importePendiente(
+        r.valor,
+        pagos.get(r.punto + "-" + r.anio) ?? [],
+      );
       return valor
         ? { ...r, valor, abonado }
         : { ...r, estado: "Pagado" as const };

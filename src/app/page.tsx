@@ -25,12 +25,21 @@ export default async function Page() {
     );
   }
   const [padron, recibos] = lectura;
-  const datos = padron.map(({ id, nombre, documento, puntos, registros }) => ({
-    id,
-    nombre,
-    documento,
-    puntos,
-    registros,
-  }));
-  return <Panel datos={datos} perfil={rol} recibosPersistentes={recibos} />;
+  const datos = padron.titulares.map(
+    ({ id, nombre, documento, puntos, registros }) => ({
+      id,
+      nombre,
+      documento,
+      puntos,
+      registros,
+    }),
+  );
+  return (
+    <Panel
+      datos={datos}
+      perfil={rol}
+      recibosPersistentes={recibos}
+      tarifaVigente={padron.tarifa.valor}
+    />
+  );
 }

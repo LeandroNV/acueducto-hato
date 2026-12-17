@@ -1,0 +1,99 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { aplicar, anular, registrar } from "../src/features/pagos/dominio";
+import {
+  fechaBogota,
+  proyectarCuotas,
+  tarifaAlDia,
+} from "../src/features/pagos/tarifas";
+import type { Titular } from "../src/features/titulares/dominio";
+
+const historico = [
+  { anio: 2025, estado: "Sin información" as const },
+  { anio: 2026, estado: "Pendiente" as const, valor: 65000 },
+];
+test("la tarifa cambia a medianoche de Bogotá y los históricos pagados conservan su importe", () => {
+  const tarifas = [
+    { desde: "2023-01-01", valor: 65000 },
+    { desde: "2027-01-01", valor: 70000 },
+  ];
+  assert.equal(
+    tarifaAlDia(tarifas, fechaBogota(new Date("2027-01-01T04:59:59Z"))).valor,
+    65000,
+  );
+  const dia = fechaBogota(new Date("2027-01-01T05:00:00Z"));
+  assert.equal(tarifaAlDia(tarifas, dia).valor, 70000);
+  assert.deepEqual(
+    proyectarCuotas(
+      1,
+      [...historico, { anio: 2024, estado: "Pagado", valor: 60000 }],
+      2025,
+      dia,
+      70000,
+    ),
+    [
+      { punto: 1, anio: 2027, estado: "Pendiente", valor: 70000 },
+      { punto: 1, anio: 2026, estado: "Pendiente", valor: 70000 },
+      { punto: 1, anio: 2025, estado: "Sin información" },
+      { punto: 1, anio: 2024, estado: "Pagado", valor: 60000 },
+    ],
+  );
+  assert.deepEqual(proyectarCuotas(1, [], 2028, dia, 70000), []);
+  assert.deepEqual(proyectarCuotas(1, [], undefined, dia, 70000), []);
+  assert.throws(
+    () => tarifaAlDia([{ desde: "2027-02-29", valor: 70000 }], dia),
+    /inválidos/,
+  );
+});
+test("retasa lo abierto, conserva el cierre histórico y reabre al anular su abono", () => {
+  const fecha = new Date("2026-12-17T20:00:00Z");
+  const t: Titular = {
+    id: "uno",
+    nombre: "Prueba",
+    puntos: 1,
+    registros: [{ punto: 1, anio: 2026, estado: "Pendiente", valor: 65000 }],
+  };
+  const registrarAbono = (
+    valor: number,
+    abono: number,
+    prev: ReturnType<typeof registrar>[],
+  ) =>
+    registrar(
+      prev,
+      "tesorero",
+      aplicar(t, prev),
+      [{ punto: 1, anio: 2026, valor, abono }],
+      "Efectivo",
+      abono,
+      abono,
+      "Vueltas",
+      fecha,
+    );
+  const parcial = registrarAbono(65000, 40000, []);
+  const final = registrarAbono(25000, 25000, [parcial]);
+  const nuevo: Titular = {
+    ...t,
+    registros: [{ punto: 1, anio: 2026, estado: "Pendiente", valor: 70000 }],
+  };
+  assert.deepEqual(aplicar(nuevo, [parcial]).registros[0], {
+    punto: 1,
+    anio: 2026,
+    estado: "Pendiente",
+    valor: 30000,
+    abonado: 40000,
+  });
+  assert.equal(aplicar(nuevo, [parcial, final]).registros[0].estado, "Pagado");
+  const anulado = anular(
+    parcial,
+    "contador",
+    "Abono errado",
+    new Date("2026-12-17T20:01:00Z"),
+  );
+  assert.deepEqual(aplicar(nuevo, [anulado, final]).registros[0], {
+    punto: 1,
+    anio: 2026,
+    estado: "Pendiente",
+    valor: 45000,
+    abonado: 25000,
+  });
+});

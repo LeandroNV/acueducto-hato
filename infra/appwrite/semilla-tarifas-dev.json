@@ -1,0 +1,40 @@
+{
+  "tarifas": [
+    {
+      "$id": "anualidad-2021",
+      "desde": "2021-01-01",
+      "valor": 60000
+    },
+    {
+      "$id": "anualidad-2023",
+      "desde": "2023-01-01",
+      "valor": 65000
+    }
+  ],
+  "inicio_cuotas_dev": [
+    {
+      "$id": "demo-01-p1",
+      "primer_anio": 2025
+    },
+    {
+      "$id": "demo-01-p2",
+      "primer_anio": 2026
+    },
+    {
+      "$id": "demo-02-p1",
+      "primer_anio": 2025
+    },
+    {
+      "$id": "demo-03-p1",
+      "primer_anio": 2026
+    },
+    {
+      "$id": "demo-04-p1",
+      "primer_anio": 2025
+    },
+    {
+      "$id": "demo-05-p1",
+      "primer_anio": 2024
+    }
+  ]
+}

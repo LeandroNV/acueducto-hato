@@ -2,7 +2,13 @@ import "server-only";
 import { Client, Query, TablesDB, type Models } from "node-appwrite";
 import { z } from "zod";
 import { config } from "@/features/acceso/sesion";
-import type { Registro, Titular } from "@/features/titulares/dominio";
+import {
+  fechaBogota,
+  proyectarCuotas,
+  tarifaAlDia,
+  type Tarifa,
+} from "@/features/pagos/tarifas";
+import type { Titular } from "@/features/titulares/dominio";
 
 const id = z.string().min(1);
 const titular = z.object({ $id: id, nombre: id, documento: id.nullish() });
@@ -58,9 +64,12 @@ async function filas<T>(
 }
 
 // La ruta comprueba sesión y rol antes de leer la proyección ficticia.
-export async function leerPadronDev(): Promise<
-  (Titular & { idsPuntos: string[] })[]
-> {
+export async function leerPadronDev(
+  ahora = new Date(),
+): Promise<{
+  titulares: (Titular & { idsPuntos: string[] })[];
+  tarifa: Tarifa;
+}> {
   const cfg = config();
   const databaseId = process.env.APPWRITE_DATABASE_ID;
   const clave = process.env.APPWRITE_ROWS_READ_KEY;
@@ -73,32 +82,47 @@ export async function leerPadronDev(): Promise<
       .setProject(cfg.project)
       .setKey(clave),
   );
-  const [titulares, puntos, titularidades, cuotas] = await Promise.all([
-    filas(
-      db,
-      databaseId,
-      "titulares",
-      titular,
-      ["$id", "nombre", "documento"],
-      [Query.equal("estado", "activo")],
-    ),
-    filas(db, databaseId, "puntos", punto, ["$id", "codigo"]),
-    filas(
-      db,
-      databaseId,
-      "titularidades",
-      titularidad,
-      ["$id", "titular_id", "punto_id"],
-      [Query.isNull("hasta")],
-    ),
-    filas(db, databaseId, "cuotas_prueba", cuota, [
-      "$id",
-      "punto_id",
-      "anio",
-      "estado",
-      "valor",
-    ]),
-  ]);
+  const [titulares, puntos, titularidades, cuotas, tarifas, primeros] =
+    await Promise.all([
+      filas(
+        db,
+        databaseId,
+        "titulares",
+        titular,
+        ["$id", "nombre", "documento"],
+        [Query.equal("estado", "activo")],
+      ),
+      filas(db, databaseId, "puntos", punto, ["$id", "codigo"]),
+      filas(
+        db,
+        databaseId,
+        "titularidades",
+        titularidad,
+        ["$id", "titular_id", "punto_id"],
+        [Query.isNull("hasta")],
+      ),
+      filas(db, databaseId, "cuotas_prueba", cuota, [
+        "$id",
+        "punto_id",
+        "anio",
+        "estado",
+        "valor",
+      ]),
+      filas(
+        db,
+        databaseId,
+        "tarifas",
+        z.object({ desde: z.iso.date(), valor: z.number().int().positive() }),
+        ["$id", "desde", "valor"],
+      ),
+      filas(
+        db,
+        databaseId,
+        "inicio_cuotas_dev",
+        z.object({ $id: id, primer_anio: anio }),
+        ["$id", "primer_anio"],
+      ),
+    ]);
 
   const puntosPorId = new Map(puntos.map((p) => [p.$id, p]));
   const puntosPorTitular = new Map<string, z.infer<typeof punto>[]>();
@@ -121,20 +145,22 @@ export async function leerPadronDev(): Promise<
     cuotasPorPunto.set(registro.punto_id, lista);
   }
 
-  return titulares.map(({ $id, nombre, documento }) => {
+  const dia = fechaBogota(ahora);
+  const tarifa = tarifaAlDia(tarifas, dia);
+  const primerPeriodo = new Map(primeros.map((r) => [r.$id, r.primer_anio]));
+  const padron = titulares.map(({ $id, nombre, documento }) => {
     const propios = puntosPorTitular.get($id) ?? [];
     propios.sort((a, b) =>
       a.codigo.localeCompare(b.codigo, "es", { numeric: true }),
     );
     const registros = propios.flatMap((p, indice) =>
-      (cuotasPorPunto.get(p.$id) ?? [])
-        .sort((a, b) => b.anio - a.anio)
-        .map((registro): Registro => {
-          const base = { anio: registro.anio, punto: indice + 1 };
-          return "valor" in registro
-            ? { ...base, estado: registro.estado, valor: registro.valor }
-            : { ...base, estado: registro.estado };
-        }),
+      proyectarCuotas(
+        indice + 1,
+        cuotasPorPunto.get(p.$id) ?? [],
+        primerPeriodo.get(p.$id),
+        dia,
+        tarifa.valor,
+      ),
     );
     return {
       id: $id,
@@ -145,4 +171,5 @@ export async function leerPadronDev(): Promise<
       registros,
     };
   });
+  return { titulares: padron, tarifa };
 }

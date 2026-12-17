@@ -141,10 +141,12 @@ export default function Panel({
   datos: base,
   perfil,
   recibosPersistentes,
+  tarifaVigente,
 }: {
   datos: Titular[];
   perfil?: Rol;
   recibosPersistentes?: Recibo[];
+  tarifaVigente?: number;
 }) {
   const [rol, asignar] = useState<Rol>(perfil ?? "tesorero");
   const [simulados, guardar] = useState<Recibo[]>([]);
@@ -326,6 +328,11 @@ export default function Panel({
                     {conDeuda.length} de {datos.length} titulares con saldo
                     pendiente
                   </p>
+                  {tarifaVigente !== undefined && (
+                    <p>
+                      Anualidad vigente <b>{cop(tarifaVigente)}</b>
+                    </p>
+                  )}
                 </div>
               </div>
             ) : null}

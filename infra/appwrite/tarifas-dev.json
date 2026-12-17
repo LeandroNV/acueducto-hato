@@ -1,0 +1,46 @@
+[
+  {
+    "database_id": "acueducto",
+    "permissions": [],
+    "row_security": false,
+    "table_id": "tarifas",
+    "name": "Tarifas de anualidad",
+    "columns": [
+      {
+        "key": "desde",
+        "type": "varchar",
+        "size": 10,
+        "required": true
+      },
+      {
+        "key": "valor",
+        "type": "integer",
+        "required": true
+      }
+    ],
+    "indexes": [
+      {
+        "key": "vigencia_unica",
+        "type": "unique",
+        "attributes": [
+          "desde"
+        ]
+      }
+    ]
+  },
+  {
+    "database_id": "acueducto",
+    "permissions": [],
+    "row_security": false,
+    "table_id": "inicio_cuotas_dev",
+    "name": "Primer período exigible de puntos ficticios",
+    "columns": [
+      {
+        "key": "primer_anio",
+        "type": "integer",
+        "required": true
+      }
+    ],
+    "indexes": []
+  }
+]

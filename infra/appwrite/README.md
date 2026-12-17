@@ -25,3 +25,11 @@ El servidor comprueba el rol antes de cada escritura. La transacción guarda jun
 Pausar las escrituras de la caja anterior y crear las cuatro tablas del libro. Con las claves de servidor de Dev y la configuración regional indicada arriba, ejecutar npx tsx scripts/migrar-libro-dev.ts. El migrador está limitado al proyecto de pruebas. Conserva el historial anterior y reconstruye los asientos utilizando los puntos de los datos ficticios. Valida todas las filas antes de dar por terminada cada ejecución. Si detecta una operación parcialmente migrada o importes distintos, se detiene sin sobrescribirlos.
 
 Cada grupo de asientos se escribe en una transacción. Ejecutar nuevamente la migración debe registrar cero eventos nuevos. Antes de un eventual uso con datos reales, falta conciliar las titularidades históricas del padrón y sustituir la lectura global del libro por consultas por titular y período.
+
+## Tarifas y proyección anual
+
+Aplicar tarifas-dev.json y cargar semilla-tarifas-dev.json en Dev. Cada vigencia tiene una fecha civil única y un importe entero en COP. La caja cotiza con la tarifa correspondiente al día local de Bogotá y revalida el importe al confirmar. No se retroeditan los recibos existentes.
+
+Cada punto ficticio tiene un primer año exigible declarado explícitamente. La proyección completa los años exigibles hasta el año local actual sin escribir cuotas duplicadas. Las marcas «Sin información» y «No aplica» del padrón prevalecen sobre la proyección. Los años futuros quedan excluidos. Un punto sin primer año confirmado conserva solo sus registros conocidos. Antes de usar el padrón real se deben conciliar las fechas y los períodos históricos.
+
+Los abonos activos se descuentan de la tarifa vigente mientras la cuota siga abierta. El cierre conserva el importe al que se completó el abono. Si se anula un pago que sustentaba ese cierre, se vuelve a calcular el pendiente con los abonos que permanezcan activos. La gestión de otros cargos y la edición de tarifas desde la app quedan fuera de este incremento.
