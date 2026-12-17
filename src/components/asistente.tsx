@@ -1,4 +1,4 @@
-import { ArrowLeft, ArrowRight, Check, X, Droplets } from "lucide-react";
+import { ArrowLeft, ArrowRight, Check, X, Waves } from "lucide-react";
 import { useEffect, useRef, type ReactNode } from "react";
 import { Paisaje } from "./paisaje";
 import "./asistente.css";
@@ -68,7 +68,7 @@ export function Asistente({
     >
       <div className="guia">
         <div className="identidad">
-          <Droplets aria-hidden />
+          <Waves aria-hidden />
           <span>{nombre}</span>
         </div>
         <div className="cliente" id="nombre-asistente">

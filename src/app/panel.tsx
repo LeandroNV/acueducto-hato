@@ -20,7 +20,8 @@ import {
   ReceiptText,
   Search,
   ChevronRight,
-  Droplets,
+  Waves,
+  CircleUserRound,
   ArrowRight,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -187,8 +188,18 @@ export default function Panel({
     <>
       <aside>
         <div className="marca">
-          <Droplets size={36} aria-hidden />
-          Acueducto Hato
+          <span className="simbolo">
+            <Waves aria-hidden size={24} />
+          </span>
+          <div>
+            Acueducto Hato<small>Ramo · San Joaquín</small>
+          </div>
+        </div>
+        <div className="perfil">
+          <CircleUserRound aria-hidden size={21} />
+          <span>
+            {perfil ? "Sesión" : "Demo"} · {rol}
+          </span>
         </div>
         <nav aria-label="Principal">
           {secciones.map((v, i) => {
@@ -207,13 +218,7 @@ export default function Panel({
           })}
         </nav>
       </aside>
-      <main className={vista !== "Más" ? "columna-principal" : undefined}>
-        <header>
-          <span>Ramo · San Joaquín</span>
-          <strong>
-            {perfil ? "Sesión" : "Demo"} · {rol}
-          </strong>
-        </header>
+      <main className="columna-principal">
         <h1 tabIndex={-1} ref={titulo}>
           {vista === "Inicio" ? "Resumen del acueducto" : vista}
         </h1>
@@ -256,7 +261,7 @@ export default function Panel({
                 </p>
               </details>
             </div>
-            <div>
+            <div className="historial">
               <h2>Recibos de prueba</h2>
               {!recibos.length && <p>Aún no hay recibos.</p>}
               {recibos.map((r) => (
@@ -281,14 +286,11 @@ export default function Panel({
               <div className="resumen resumen-inicio">
                 <Paisaje />
                 <div>
-                  <p>Cuotas pendientes</p>
+                  <p className="concepto">Cuotas pendientes</p>
                   <strong>{cop(total)}</strong>
                   <p>
                     {conDeuda.length} de {datos.length} titulares con saldo
                     pendiente
-                  </p>
-                  <p className="puntos-padron">
-                    {datos.reduce((n, t) => n + t.puntos, 0)} puntos
                   </p>
                 </div>
                 {cobra(rol) && (
@@ -304,7 +306,7 @@ export default function Panel({
               <div className="resumen resumen-inicio">
                 <Paisaje />
                 <div>
-                  <p>Pendiente del padrón</p>
+                  <p className="concepto">Pendiente del padrón</p>
                   <strong>{cop(total)}</strong>
                   <p>
                     {conDeuda.length} de {datos.length} titulares con saldo
@@ -315,16 +317,23 @@ export default function Panel({
             ) : null}
             <section className="directorio">
               <div>
-                <h2>
-                  {cobrar
-                    ? "Elige a quién cobrar"
-                    : vista === "Cartera"
-                      ? "Titulares con cuotas pendientes"
-                      : vista === "Inicio"
-                        ? "Titulares"
-                        : "Padrón de titulares"}
-                </h2>
-                <label htmlFor="busqueda">
+                <div className="titulo-lista">
+                  <h2>
+                    {cobrar
+                      ? "Elige a quién cobrar"
+                      : vista === "Cartera"
+                        ? "Titulares con cuotas pendientes"
+                        : vista === "Inicio"
+                          ? "Titulares"
+                          : "Padrón de titulares"}
+                  </h2>
+                  {permiteFiltros && (
+                    <span>
+                      {datos.reduce((n, t) => n + t.puntos, 0)} puntos
+                    </span>
+                  )}
+                </div>
+                <label htmlFor="busqueda" className="sr-only">
                   Buscar titular por nombre o cédula
                 </label>
                 <div className="busqueda">
@@ -332,7 +341,7 @@ export default function Panel({
                   <input
                     type="search"
                     id="busqueda"
-                    placeholder="Ej. Amalia"
+                    placeholder="Buscar por nombre o cédula"
                     value={q}
                     onChange={(e) => filtrar(e.target.value)}
                   />
@@ -355,7 +364,14 @@ export default function Panel({
                     ))}
                   </div>
                 )}
-                <p className="resultados-directorio" role="status">
+                <p
+                  className={
+                    q || lista.length === 0
+                      ? "resultados-directorio"
+                      : "sr-only"
+                  }
+                  role="status"
+                >
                   {lista.length === 0
                     ? "Sin coincidencias. Revisa el nombre o la cédula."
                     : lista.length === 1

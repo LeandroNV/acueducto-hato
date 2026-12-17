@@ -1,5 +1,5 @@
 import { Paisaje } from "@/components/paisaje";
-import { Droplets } from "lucide-react";
+import { Waves } from "lucide-react";
 import { config, perfil } from "@/features/acceso/sesion";
 import { salir } from "@/features/acceso/acciones";
 import { Formulario } from "@/features/acceso/formulario";
@@ -19,7 +19,7 @@ export default async function Acceso({
       <div className="resumen">
         <Paisaje />
         <div>
-          <Droplets size={42} />
+          <Waves size={36} aria-hidden />
           <h1>Acueducto Hato</h1>
           <p>Ramo · San Joaquín</p>
         </div>
