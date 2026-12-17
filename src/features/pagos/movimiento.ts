@@ -15,7 +15,7 @@ const linea = z.object({
 export const solicitudCobro = z.object({
   intento: z.uuid(),
   titular: z.string().min(1).max(36),
-  lineas: z.array(linea).min(1).max(200),
+  lineas: z.array(linea).min(1).max(96),
   metodo: medio,
   recibido: importe.positive(),
   objetivo: importe.positive(),

@@ -24,6 +24,13 @@ export default async function Page() {
       </main>
     );
   }
-  const [datos, recibos] = lectura;
+  const [padron, recibos] = lectura;
+  const datos = padron.map(({ id, nombre, documento, puntos, registros }) => ({
+    id,
+    nombre,
+    documento,
+    puntos,
+    registros,
+  }));
   return <Panel datos={datos} perfil={rol} recibosPersistentes={recibos} />;
 }

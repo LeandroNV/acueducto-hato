@@ -58,7 +58,9 @@ async function filas<T>(
 }
 
 // La ruta comprueba sesión y rol antes de leer la proyección ficticia.
-export async function leerPadronDev(): Promise<Titular[]> {
+export async function leerPadronDev(): Promise<
+  (Titular & { idsPuntos: string[] })[]
+> {
   const cfg = config();
   const databaseId = process.env.APPWRITE_DATABASE_ID;
   const clave = process.env.APPWRITE_ROWS_READ_KEY;
@@ -139,6 +141,7 @@ export async function leerPadronDev(): Promise<Titular[]> {
       nombre,
       documento: documento ?? undefined,
       puntos: propios.length,
+      idsPuntos: propios.map((p) => p.$id),
       registros,
     };
   });

@@ -43,17 +43,20 @@ export async function confirmarCobro(datos: unknown): Promise<ResultadoCaja> {
       );
       if (!base) throw new ConflictoCaja("El titular ya no está disponible.");
       try {
-        return registrar(
-          recibos,
-          actor.rol,
-          aplicar(base, recibos),
-          solicitud.lineas,
-          solicitud.metodo,
-          solicitud.recibido,
-          solicitud.objetivo,
-          solicitud.destino,
-          new Date(),
-        );
+        return {
+          puntos: base.idsPuntos,
+          recibo: registrar(
+            recibos,
+            actor.rol,
+            aplicar(base, recibos),
+            solicitud.lineas,
+            solicitud.metodo,
+            solicitud.recibido,
+            solicitud.objetivo,
+            solicitud.destino,
+            new Date(),
+          ),
+        };
       } catch (error) {
         if (error instanceof Error && error.message === "El saldo cambió") {
           throw new ConflictoCaja(
@@ -92,7 +95,10 @@ export async function confirmarAnulacion(
           throw new ConflictoCaja(
             "El recibo ya está anulado o no está disponible.",
           );
-        return anular(recibo, actor.rol, solicitud.motivo, new Date());
+        return {
+          recibo: anular(recibo, actor.rol, solicitud.motivo, new Date()),
+          puntos: [],
+        };
       },
     );
     revalidatePath("/");

@@ -1,11 +1,13 @@
 import "server-only";
-import { AppwriteException, Client, Query, TablesDB } from "node-appwrite";
+import { AppwriteException, Client, TablesDB } from "node-appwrite";
+import { asientosDe } from "@/features/pagos/libro";
+import { guardarAsientos, listarFilas } from "./libro-remoto";
+import { proyectarLibro } from "./proyeccion-libro";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { config } from "@/features/acceso/sesion";
 import type { Recibo } from "@/features/pagos/dominio";
 import {
-  proyectarRecibos,
   reciboGuardado,
   tipoMovimiento,
   type TipoMovimiento,
@@ -45,35 +47,28 @@ function almacen(escritura = false) {
 }
 
 async function historial() {
-  const conexion = almacen();
-  const movimientos: z.infer<typeof fila>[] = [];
-  let cursor: string | undefined;
-  for (;;) {
-    const { rows } = await conexion.db.listRows({
-      databaseId: conexion.databaseId,
-      tableId: tabla,
-      total: false,
-      ttl: 0,
-      queries: [
-        Query.orderAsc("revision"),
-        Query.limit(100),
-        ...(cursor ? [Query.cursorAfter(cursor)] : []),
-      ],
-    });
-    for (const row of rows) {
-      const m = fila.parse(row);
-      if (m.revision !== movimientos.length + 1)
-        throw Error("Secuencia de caja inconsistente");
-      movimientos.push(m);
-    }
-    if (rows.length < 100) return movimientos;
-    cursor = rows.at(-1)?.$id;
-    if (!cursor) throw new Error("Cursor de caja inválido");
-  }
+  const { db, databaseId } = almacen();
+  const eventos = (await listarFilas(db, databaseId, tabla, "revision")).map(
+    (x) => fila.parse(x),
+  );
+  if (eventos.some((m, i) => m.revision !== i + 1))
+    throw new Error("Secuencia de caja inconsistente");
+  return eventos;
+}
+
+async function leerLibro(eventos: Awaited<ReturnType<typeof historial>>) {
+  const { db, databaseId } = almacen();
+  const tablas = await Promise.all(
+    ["recibos", "aplicaciones_pago", "anulaciones", "movimientos_saldo"].map(
+      async (tableId) =>
+        [tableId, await listarFilas(db, databaseId, tableId)] as const,
+    ),
+  );
+  return proyectarLibro(eventos, Object.fromEntries(tablas));
 }
 
 export async function leerRecibosDev() {
-  return proyectarRecibos(await historial()).reverse();
+  return (await leerLibro(await historial())).reverse();
 }
 
 export class ConflictoCaja extends Error {}
@@ -82,7 +77,9 @@ export async function guardarMovimiento(
   solicitud: { intento: string },
   actor: string,
   tipo: TipoMovimiento,
-  calcular: (recibos: Recibo[]) => Promise<Recibo>,
+  calcular: (
+    recibos: Recibo[],
+  ) => Promise<{ recibo: Recibo; puntos: string[] }>,
 ) {
   const huella = createHash("sha256")
     .update(JSON.stringify({ tipo, solicitud }))
@@ -99,22 +96,24 @@ export async function guardarMovimiento(
       }
       return;
     }
-    const recibo = await calcular(proyectarRecibos(movimientos));
+    const { recibo, puntos } = await calcular(await leerLibro(movimientos));
+    const asientos = asientosDe(tipo, solicitud.intento, actor, recibo, puntos);
     try {
-      // Un único insert confirma todo el abono o reverso. La revisión única rechaza escrituras sobre un historial desactualizado.
-      await conexion.db.createRow({
-        databaseId: conexion.databaseId,
-        tableId: tabla,
-        rowId: solicitud.intento,
-        data: {
-          revision: movimientos.length + 1,
-          actor_id: actor,
-          huella,
-          tipo,
-          recibo: JSON.stringify(recibo),
+      // La revisión única sigue serializando operaciones. El recibo y sus asientos se confirman en la misma transacción.
+      await guardarAsientos(conexion.db, conexion.databaseId, [
+        {
+          tableId: tabla,
+          rowId: solicitud.intento,
+          data: {
+            revision: movimientos.length + 1,
+            actor_id: actor,
+            huella,
+            tipo,
+            recibo: JSON.stringify(recibo),
+          },
         },
-        permissions: [],
-      });
+        ...asientos,
+      ]);
       return;
     } catch (error) {
       if (!(error instanceof AppwriteException) || error.code !== 409)

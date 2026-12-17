@@ -14,10 +14,14 @@ Crear la proyección de lectura con `cuotas-prueba.json` y cargar `semilla-cuota
 
 Configurar `APPWRITE_DATABASE_ID=acueducto` y una clave de servidor aparte en `APPWRITE_ROWS_READ_KEY` con el permiso exclusivo `rows.read`. El navegador recibe el padrón ficticio para mantener la búsqueda de prueba por nombre o documento. Para activar datos reales, mover esa búsqueda al servidor y limitar la proyección enviada al navegador. La tabla de cuotas de prueba no es un libro contable.
 
-## Caja ficticia persistente
+## Libro contable de Dev
 
-Crear la tabla con movimientos-caja-dev.json. Configurar APPWRITE_ROWS_WRITE_KEY con rows.write en el servidor de Dev. El adaptador rechaza cualquier otro proyecto. Verificar la identidad y el rol antes de cada operación. Las claves permanecen en el servidor.
+El esquema de libro-contable-dev.json añade recibos, aplicaciones por punto y año, anulaciones y movimientos de saldo. Los recibos y sus aplicaciones se conservan al anular. Una anulación deja una fila con el motivo, el operador y la fecha. Si había crédito, añade un movimiento del importe opuesto. El historial de caja conserva el orden, el intento de operación y la evidencia para conciliar los asientos.
 
-Un movimiento contiene el recibo y su distribución, el actor y, en una anulación, el motivo y la fecha. Una inserción atómica guarda todos esos datos juntos. La revisión única impide confirmar dos escrituras sobre el mismo estado. El identificador del intento y su huella reconocen reenvíos del mismo operador con el mismo contenido. En caso de conflicto se vuelve a leer y se aplica la regla de saldo desactualizado. Los reversos se agregan como movimientos nuevos y conservan el recibo original.
+El servidor comprueba el rol antes de cada escritura. La transacción guarda juntos todos los asientos y la revisión única. Si dos operadores parten del mismo saldo, solo una revisión se confirma. El reintento con el mismo identificador, operador y datos reconoce el resultado anterior. La aplicación lee los recibos desde el libro y comprueba que sus importes concuerden con el historial. Cada cobro admite hasta 96 líneas para mantenerse dentro de las 100 operaciones transaccionales del plan Free.
 
-La vista de cartera aplica el historial a las cuotas ficticias. La lectura del historial completo y la revisión global se eligieron para una caja de prueba. El futuro libro contable con tablas separadas necesitará transacciones y consultas paginadas por titular antes de usar datos reales.
+### Incorporar el historial anterior
+
+Pausar las escrituras de la caja anterior y crear las cuatro tablas del libro. Con las claves de servidor de Dev y la configuración regional indicada arriba, ejecutar npx tsx scripts/migrar-libro-dev.ts. El migrador está limitado al proyecto de pruebas. Conserva el historial anterior y reconstruye los asientos utilizando los puntos de los datos ficticios. Valida todas las filas antes de dar por terminada cada ejecución. Si detecta una operación parcialmente migrada o importes distintos, se detiene sin sobrescribirlos.
+
+Cada grupo de asientos se escribe en una transacción. Ejecutar nuevamente la migración debe registrar cero eventos nuevos. Antes de un eventual uso con datos reales, falta conciliar las titularidades históricas del padrón y sustituir la lectura global del libro por consultas por titular y período.
