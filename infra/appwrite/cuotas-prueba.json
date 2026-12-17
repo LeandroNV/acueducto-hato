@@ -1,0 +1,46 @@
+{
+  "database_id": "acueducto",
+  "table_id": "cuotas_prueba",
+  "name": "Cuotas del padrón de prueba",
+  "permissions": [],
+  "row_security": false,
+  "columns": [
+    {
+      "key": "punto_id",
+      "type": "varchar",
+      "size": 36,
+      "required": true
+    },
+    {
+      "key": "anio",
+      "type": "integer",
+      "required": true
+    },
+    {
+      "key": "estado",
+      "type": "enum",
+      "elements": [
+        "Pagado",
+        "Pendiente",
+        "Sin información",
+        "No aplica"
+      ],
+      "required": true
+    },
+    {
+      "key": "valor",
+      "type": "integer",
+      "required": false
+    }
+  ],
+  "indexes": [
+    {
+      "key": "por_punto_anio",
+      "type": "unique",
+      "attributes": [
+        "punto_id",
+        "anio"
+      ]
+    }
+  ]
+}

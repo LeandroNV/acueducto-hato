@@ -1,0 +1,91 @@
+[
+  {
+    "$id": "demo-01-p1-2026",
+    "punto_id": "demo-01-p1",
+    "anio": 2026,
+    "estado": "Pendiente",
+    "valor": 65000
+  },
+  {
+    "$id": "demo-01-p1-2025",
+    "punto_id": "demo-01-p1",
+    "anio": 2025,
+    "estado": "Pagado",
+    "valor": 65000
+  },
+  {
+    "$id": "demo-01-p2-2026",
+    "punto_id": "demo-01-p2",
+    "anio": 2026,
+    "estado": "Pendiente",
+    "valor": 65000
+  },
+  {
+    "$id": "demo-01-p2-2025",
+    "punto_id": "demo-01-p2",
+    "anio": 2025,
+    "estado": "No aplica"
+  },
+  {
+    "$id": "demo-02-p1-2026",
+    "punto_id": "demo-02-p1",
+    "anio": 2026,
+    "estado": "Pagado",
+    "valor": 65000
+  },
+  {
+    "$id": "demo-02-p1-2025",
+    "punto_id": "demo-02-p1",
+    "anio": 2025,
+    "estado": "Pagado",
+    "valor": 65000
+  },
+  {
+    "$id": "demo-03-p1-2026",
+    "punto_id": "demo-03-p1",
+    "anio": 2026,
+    "estado": "Pendiente",
+    "valor": 65000
+  },
+  {
+    "$id": "demo-03-p1-2025",
+    "punto_id": "demo-03-p1",
+    "anio": 2025,
+    "estado": "Sin información"
+  },
+  {
+    "$id": "demo-04-p1-2026",
+    "punto_id": "demo-04-p1",
+    "anio": 2026,
+    "estado": "Pagado",
+    "valor": 65000
+  },
+  {
+    "$id": "demo-04-p1-2025",
+    "punto_id": "demo-04-p1",
+    "anio": 2025,
+    "estado": "Pagado",
+    "valor": 65000
+  },
+  {
+    "$id": "demo-05-p1-2026",
+    "punto_id": "demo-05-p1",
+    "anio": 2026,
+    "estado": "Pendiente",
+    "valor": 65000
+  },
+  {
+    "$id": "demo-05-p1-2025",
+    "punto_id": "demo-05-p1",
+    "anio": 2025,
+    "estado": "Pendiente",
+    "valor": 65000
+  },
+  {
+    "$id": "demo-05-p1-2024",
+    "punto_id": "demo-05-p1",
+    "anio": 2024,
+    "estado": "Pendiente",
+    "valor": 65000
+  }
+]
