@@ -1,0 +1,119 @@
+{
+  "database_id": "acueducto",
+  "tables": [
+    {
+      "table_id": "titulares",
+      "name": "Titulares",
+      "columns": [
+        {
+          "key": "nombre",
+          "type": "varchar",
+          "size": 160,
+          "required": true
+        },
+        {
+          "key": "nombre_normalizado",
+          "type": "varchar",
+          "size": 160,
+          "required": true
+        },
+        {
+          "key": "documento",
+          "type": "varchar",
+          "size": 32,
+          "required": false
+        },
+        {
+          "key": "estado",
+          "type": "enum",
+          "elements": [
+            "activo",
+            "retirado",
+            "fusionado"
+          ],
+          "required": true
+        }
+      ],
+      "indexes": [
+        {
+          "key": "por_nombre",
+          "type": "key",
+          "attributes": [
+            "nombre_normalizado"
+          ]
+        }
+      ],
+      "permissions": [],
+      "row_security": false
+    },
+    {
+      "table_id": "puntos",
+      "name": "Puntos",
+      "columns": [
+        {
+          "key": "codigo",
+          "type": "varchar",
+          "size": 40,
+          "required": true
+        }
+      ],
+      "indexes": [
+        {
+          "key": "codigo_unico",
+          "type": "unique",
+          "attributes": [
+            "codigo"
+          ]
+        }
+      ],
+      "permissions": [],
+      "row_security": false
+    },
+    {
+      "table_id": "titularidades",
+      "name": "Titularidades",
+      "columns": [
+        {
+          "key": "titular_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "punto_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "desde",
+          "type": "datetime",
+          "required": false
+        },
+        {
+          "key": "hasta",
+          "type": "datetime",
+          "required": false
+        }
+      ],
+      "indexes": [
+        {
+          "key": "por_titular",
+          "type": "key",
+          "attributes": [
+            "titular_id"
+          ]
+        },
+        {
+          "key": "por_punto",
+          "type": "key",
+          "attributes": [
+            "punto_id"
+          ]
+        }
+      ],
+      "permissions": [],
+      "row_security": false
+    }
+  ]
+}

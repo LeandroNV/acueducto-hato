@@ -1,0 +1,93 @@
+{
+  "titulares": [
+    {
+      "$id": "demo-01",
+      "nombre": "Amalia del Río",
+      "nombre_normalizado": "amalia del rio",
+      "documento": "000001",
+      "estado": "activo"
+    },
+    {
+      "$id": "demo-02",
+      "nombre": "Bruno Robles",
+      "nombre_normalizado": "bruno robles",
+      "estado": "activo"
+    },
+    {
+      "$id": "demo-03",
+      "nombre": "Celia Castaño",
+      "nombre_normalizado": "celia castano",
+      "estado": "activo"
+    },
+    {
+      "$id": "demo-04",
+      "nombre": "Darío Montes",
+      "nombre_normalizado": "dario montes",
+      "estado": "activo"
+    },
+    {
+      "$id": "demo-05",
+      "nombre": "Elena Sol",
+      "nombre_normalizado": "elena sol",
+      "estado": "activo"
+    }
+  ],
+  "puntos": [
+    {
+      "$id": "demo-01-p1",
+      "codigo": "DEMO-01-P1"
+    },
+    {
+      "$id": "demo-01-p2",
+      "codigo": "DEMO-01-P2"
+    },
+    {
+      "$id": "demo-02-p1",
+      "codigo": "DEMO-02-P1"
+    },
+    {
+      "$id": "demo-03-p1",
+      "codigo": "DEMO-03-P1"
+    },
+    {
+      "$id": "demo-04-p1",
+      "codigo": "DEMO-04-P1"
+    },
+    {
+      "$id": "demo-05-p1",
+      "codigo": "DEMO-05-P1"
+    }
+  ],
+  "titularidades": [
+    {
+      "$id": "demo-01-p1",
+      "titular_id": "demo-01",
+      "punto_id": "demo-01-p1"
+    },
+    {
+      "$id": "demo-01-p2",
+      "titular_id": "demo-01",
+      "punto_id": "demo-01-p2"
+    },
+    {
+      "$id": "demo-02-p1",
+      "titular_id": "demo-02",
+      "punto_id": "demo-02-p1"
+    },
+    {
+      "$id": "demo-03-p1",
+      "titular_id": "demo-03",
+      "punto_id": "demo-03-p1"
+    },
+    {
+      "$id": "demo-04-p1",
+      "titular_id": "demo-04",
+      "punto_id": "demo-04-p1"
+    },
+    {
+      "$id": "demo-05-p1",
+      "titular_id": "demo-05",
+      "punto_id": "demo-05-p1"
+    }
+  ]
+}
