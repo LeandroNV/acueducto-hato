@@ -38,3 +38,7 @@ Anular con motivo en otra transacción, conservar aplicaciones históricas, reca
 ## Directorio de producción
 
 La entrada principal diferencia los proyectos de Dev y producción. El directorio real se proyecta en el servidor desde la apertura conciliada, períodos y cuotas históricas, con controles de conteo, pagos y cartera al corte. El navegador solo recibe el resumen paginado (hasta 20 titulares). Búsqueda y filtros se ejecutan mediante acciones de servidor autenticadas. La ficha solicita únicamente los períodos y cuotas del titular seleccionado. En esta primera etapa el modo de producción es de consulta privada, con caja bloqueada; la habilitación de escritura y reconciliación del libro operativo son incrementos posteriores.
+
+### Libro operativo de producción
+
+Las acciones de cobro y anulación utilizan el proyecto y las tablas correspondientes al entorno autenticado. Producción utiliza `operaciones`, `movimientos_caja` y las tablas normalizadas del libro, y requiere habilitación de caja en el servidor y clave de escritura. Cada lectura compara la revisión de operaciones antes y después de reconstruir el libro; si hay una escritura concurrente se vuelve a leer. La proyección coteja cada asiento con su auditoría, incluida la ausencia de filas adicionales, y valida los importes del recibo. El directorio y las fichas agregan los recibos activos a la apertura previamente conciliada; el navegador recibe solo resultados paginados. Los demás cargos y tarifas de producción aún no se escriben desde la app.

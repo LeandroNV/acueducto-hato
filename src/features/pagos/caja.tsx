@@ -26,6 +26,7 @@ export function Caja({
   recibos,
   guardar,
   persistente,
+  produccion = false,
   alConfirmar,
 }: {
   cerrar: () => void;
@@ -34,6 +35,7 @@ export function Caja({
   recibos: Recibo[];
   guardar: (r: Recibo) => void;
   persistente: boolean;
+  produccion?: boolean;
   alConfirmar: () => void;
 }) {
   const intento = useRef<string | undefined>(undefined);
@@ -112,8 +114,10 @@ export function Caja({
           objetivo,
           destino: opcion,
         });
-        if (resultado.ok) alConfirmar();
-        else {
+        if (resultado.ok) {
+          router.refresh();
+          alConfirmar();
+        } else {
           indicarFallo(resultado.mensaje);
           router.refresh();
         }
@@ -141,7 +145,13 @@ export function Caja({
   }
   return (
     <Asistente
-      nombre={persistente ? "Cobro en Dev" : "Cobro de prueba"}
+      nombre={
+        produccion
+          ? "Registrar cobro"
+          : persistente
+            ? "Cobro en Dev"
+            : "Cobro de prueba"
+      }
       cliente={t.nombre}
       pasos={pasos}
       titulos={titulos}
@@ -302,9 +312,11 @@ export function Caja({
         <>
           <p className="pista">
             {metodo} ·{" "}
-            {persistente
-              ? "Datos de prueba de Dev"
-              : "Simulación sin valor contable"}
+            {produccion
+              ? "Movimiento del libro real"
+              : persistente
+                ? "Datos de prueba de Dev"
+                : "Simulación sin valor contable"}
           </p>
           <div className="detalle">
             {lineas.map((l) => (
@@ -355,11 +367,15 @@ export function Comprobante({
   rol,
   revertir,
   persistente,
+  produccion = false,
+  alAnular,
 }: {
   r: Recibo;
   rol: Rol;
   revertir: (motivo: string) => void;
   persistente: boolean;
+  produccion?: boolean;
+  alAnular?: () => void;
 }) {
   const intento = useRef<string | undefined>(undefined);
   const enviando = useRef(false);
@@ -395,8 +411,11 @@ export function Comprobante({
         numero: r.numero,
         motivo,
       });
-      if (resultado.ok) cambiar(null);
-      else {
+      if (resultado.ok) {
+        router.refresh();
+        cambiar(null);
+        alAnular?.();
+      } else {
         indicarFallo(resultado.mensaje);
         router.refresh();
       }
@@ -477,7 +496,11 @@ export function Comprobante({
                   <Asistente
                     peligro
                     nombre={
-                      persistente ? "Anulación en Dev" : "Anulación de prueba"
+                      produccion
+                        ? "Anular recibo"
+                        : persistente
+                          ? "Anulación en Dev"
+                          : "Anulación de prueba"
                     }
                     cliente={r.nombre}
                     pasos={["Motivo", "Revisión"]}

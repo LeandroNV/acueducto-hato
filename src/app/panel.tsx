@@ -215,9 +215,11 @@ export default function Panel({
   tarifaVigente,
   administracionTarifas,
   produccion,
+  cajaProduccion = false,
 }: {
   datos: Titular[];
   produccion?: DirectorioProduccion;
+  cajaProduccion?: boolean;
   perfil?: Rol;
   recibosPersistentes?: Recibo[];
   tarifaVigente?: number;
@@ -228,7 +230,7 @@ export default function Panel({
   const persistente = recibosPersistentes !== undefined;
   const recibos = recibosPersistentes ?? simulados;
   const datos = base.map((t) => aplicar(t, recibos));
-  const puedeCobrar = !produccion && cobra(rol);
+  const puedeCobrar = (!produccion || cajaProduccion) && cobra(rol);
   const [pagina, actualizarPagina] = useState(produccion);
   const [cursores, guardarCursores] = useState<(string | undefined)[]>([
     undefined,
@@ -310,7 +312,8 @@ export default function Panel({
       try {
         const r = await consultarDirectorioProduccion({
           busqueda: q,
-          filtro: vista === "Cartera" ? "Pendientes" : filtro,
+          filtro:
+            vista === "Cartera" || vista === "Cobrar" ? "Pendientes" : filtro,
           cursor,
         });
         if (cancelada) return;
@@ -342,7 +345,7 @@ export default function Panel({
     try {
       const r = await consultarFichaProduccion(id);
       if (intento !== fichaIntento.current) return;
-      if (r.ok) mostrarDetalle(r.titular);
+      if (r.ok) ir(vista, r.titular);
       else indicarErrorFicha(r.mensaje);
     } catch {
       if (intento === fichaIntento.current)
@@ -438,7 +441,7 @@ export default function Panel({
         <h1 tabIndex={-1} ref={titulo}>
           {vista === "Inicio" ? "Resumen del acueducto" : vista}
         </h1>
-        {produccion && vista !== "Más" && (
+        {produccion && !cajaProduccion && vista !== "Más" && (
           <p className="pista produccion-aviso">
             Consulta del padrón · Los cobros aún no están habilitados.
           </p>
@@ -449,6 +452,7 @@ export default function Panel({
             rol={rol}
             recibos={recibos}
             produccion={!!produccion}
+            cajaProduccion={cajaProduccion}
             persistente={persistente}
             tarifaVigente={tarifaMostrada}
             administracionTarifas={administracionTarifas}
@@ -668,7 +672,7 @@ export default function Panel({
         <Detalle
           titular={detalle}
           nuevoCargo={
-            persistente && puedeCobrar
+            persistente && !produccion && puedeCobrar
               ? () => {
                   editarCargo({ titular: detalle });
                   mostrarDetalle(undefined);
@@ -705,6 +709,7 @@ export default function Panel({
       {cliente && (
         <Caja
           t={cliente}
+          produccion={!!produccion}
           rol={rol}
           recibos={recibos}
           persistente={persistente}

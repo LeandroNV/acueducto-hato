@@ -3,7 +3,7 @@ import {
   reciboGuardado,
   type TipoMovimiento,
 } from "@/features/pagos/movimiento";
-import type { Recibo } from "@/features/pagos/dominio";
+import { calcular, type Recibo } from "@/features/pagos/dominio";
 import { asientosDe } from "@/features/pagos/libro";
 import { mismoAsiento } from "./libro-remoto";
 
@@ -25,6 +25,7 @@ export function proyectarLibro(
     ]),
   );
   const recibos = new Map<string, Recibo>();
+  const comprobados = new Set<string>();
   const aplicaciones = new Map<string, Fila[]>();
   for (const fila of [
     ...tablas.aplicaciones_pago,
@@ -45,6 +46,7 @@ export function proyectarLibro(
       const fila = porTabla[esperado.tableId]?.get(esperado.rowId);
       if (!fila || !mismoAsiento(fila, esperado))
         throw new Error("Asiento del libro incompleto");
+      comprobados.add(`${esperado.tableId}/${esperado.rowId}`);
     }
     if (
       JSON.stringify(reciboGuardado.parse(evento.recibo)) !==
@@ -83,6 +85,14 @@ export function proyectarLibro(
         })),
         fecha: new Date(cabecera.fecha).toISOString(),
       });
+      const calculado = calcular(
+        r.lineas,
+        r.recibido,
+        r.aplicado,
+        r.credito ? "Saldo a favor" : "Vueltas",
+      );
+      if (calculado.credito !== r.credito || calculado.vueltas !== r.vueltas)
+        throw Error("Importes inconsistentes en el recibo");
       verificar(e, r, ids);
       recibos.set(numero, r);
     } else {
@@ -97,6 +107,10 @@ export function proyectarLibro(
       verificar(e, r);
       recibos.set(numero, r);
     }
+  }
+  for (const [tabla, filas] of Object.entries(tablas)) {
+    if (filas.some((f) => !comprobados.has(`${tabla}/${f.$id}`)))
+      throw new Error("Asiento sin movimiento auditado");
   }
   return [...recibos.values()];
 }

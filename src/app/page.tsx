@@ -6,7 +6,10 @@ import { config, perfil } from "@/features/acceso/sesion";
 import { leerDirectorioProduccion } from "@/infraestructura/appwrite/padron-produccion";
 import { proyectoProduccion } from "@/features/acceso/entorno";
 import { leerPadronDev } from "@/infraestructura/appwrite/padron";
-import { leerCajaDev } from "@/infraestructura/appwrite/caja";
+import {
+  leerCaja,
+  cajaProduccionHabilitada,
+} from "@/infraestructura/appwrite/caja";
 import { adjuntarCargos } from "@/features/pagos/cargos";
 import { redirect } from "next/navigation";
 export const dynamic = "force-dynamic";
@@ -42,10 +45,11 @@ export default async function Page() {
         recibosPersistentes={[]}
         tarifaVigente={directorio.tarifa}
         produccion={directorio}
+        cajaProduccion={cajaProduccionHabilitada()}
       />
     );
   }
-  const lectura = await Promise.all([leerPadronDev(), leerCajaDev()]).catch(
+  const lectura = await Promise.all([leerPadronDev(), leerCaja()]).catch(
     () => null,
   );
   if (!lectura) {

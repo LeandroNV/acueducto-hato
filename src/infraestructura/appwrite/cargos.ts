@@ -11,19 +11,40 @@ const operaciones = z.object({
   huella: z.string(),
 });
 
-export async function leerOperaciones(db: TablesDB, databaseId: string) {
+export async function leerOperaciones(
+  db: TablesDB,
+  databaseId: string,
+  produccion = false,
+) {
   const filas = (
-    await listarFilas(db, databaseId, "operaciones_dev", "revision")
+    await listarFilas(
+      db,
+      databaseId,
+      produccion ? "operaciones" : "operaciones_dev",
+      "revision",
+    )
   ).map((f) => operaciones.parse(f));
   if (filas.some((f, i) => f.revision !== i + 1))
     throw Error("Secuencia de operaciones inconsistente");
   return filas;
 }
 
-export async function leerCargos(db: TablesDB, databaseId: string) {
+export async function leerCargos(
+  db: TablesDB,
+  databaseId: string,
+  produccion = false,
+) {
   const [creados, anulados] = await Promise.all([
-    listarFilas(db, databaseId, "cargos_adicionales_dev"),
-    listarFilas(db, databaseId, "cargos_anulados_dev"),
+    listarFilas(
+      db,
+      databaseId,
+      produccion ? "cargos_adicionales" : "cargos_adicionales_dev",
+    ),
+    listarFilas(
+      db,
+      databaseId,
+      produccion ? "cargos_anulados" : "cargos_anulados_dev",
+    ),
   ]);
   return {
     cargos: creados.map((f) => cargoGuardado.parse(f)),

@@ -2,10 +2,12 @@ import "server-only";
 import { Client, Query, TablesDB } from "node-appwrite";
 import { z } from "zod";
 import { config, identidad } from "@/features/acceso/sesion";
+import { aplicar } from "@/features/pagos/dominio";
+import { leerCaja } from "./caja";
 import { fechaBogota, tarifaAlDia } from "@/features/pagos/tarifas";
 import {
   paginaDirectorio,
-  proyectarTitularHistorico,
+  baseTitularHistorico,
   type SolicitudDirectorio,
 } from "@/features/titulares/directorio-produccion";
 import { filas } from "./padron";
@@ -37,17 +39,6 @@ const esquemaTarifa = z.object({
   desde: z.iso.date(),
   valor: importe.positive(),
 });
-const operaciones = [
-  "movimientos_caja",
-  "operaciones",
-  "recibos",
-  "cargos_adicionales",
-  "cargos_anulados",
-  "aplicaciones_pago",
-  "aplicaciones_cargo",
-  "anulaciones",
-  "movimientos_saldo",
-];
 
 async function contexto() {
   const cfg = config();
@@ -85,23 +76,6 @@ async function contexto() {
       titulares_con_saldo: importe,
     })
     .parse(JSON.parse(apertura.resumen));
-  // Esta etapa presenta únicamente la apertura conciliada. Si aparece una operación,
-  // debe incorporarse al cálculo antes de seguir mostrando la cartera.
-  const estados = await Promise.all(
-    operaciones.map((tableId) =>
-      db.listRows({
-        databaseId,
-        tableId,
-        total: false,
-        ttl: 0,
-        queries: [Query.limit(1), Query.select(["$id"])],
-      }),
-    ),
-  );
-  if (estados.some((s) => s.rows.length))
-    throw Error(
-      "La consulta de apertura requiere integrar las operaciones posteriores",
-    );
   const dia = fechaBogota(new Date());
   const tarifas = await filas(db, databaseId, "tarifas", esquemaTarifa, [
     "$id",
@@ -165,10 +139,11 @@ async function cuotas(db: TablesDB, puntos?: string[]) {
 export async function leerDirectorioProduccion(solicitud: SolicitudDirectorio) {
   const { db, dia, valor, corte, tarifaApertura, resumen } = await contexto();
   // La agregación de los saldos se realiza exclusivamente en el servidor.
-  const [ts, ps, cs] = await Promise.all([
+  const [ts, ps, cs, { recibos }] = await Promise.all([
     titulares(db),
     periodos(db),
     cuotas(db),
+    leerCaja(),
   ]);
   const idsTitulares = new Set(ts.map((t) => t.$id));
   const idsPuntos = new Set(ps.map((p) => p.id));
@@ -192,7 +167,7 @@ export async function leerDirectorioProduccion(solicitud: SolicitudDirectorio) {
   const proyectar = (fecha: string, tarifa: number) =>
     ts.map((t) => {
       const propios = porTitular.get(t.$id) ?? [];
-      return proyectarTitularHistorico(
+      return baseTitularHistorico(
         { id: t.$id, nombre: t.nombre, documento: t.documento ?? undefined },
         propios,
         propios.flatMap((p) => porPunto.get(p.id) ?? []),
@@ -202,7 +177,7 @@ export async function leerDirectorioProduccion(solicitud: SolicitudDirectorio) {
       );
     });
   const comprobacion = paginaDirectorio(
-    proyectar(`${corte}-12-31`, tarifaApertura),
+    proyectar(`${corte}-12-31`, tarifaApertura).map((t) => aplicar(t, [])),
     { busqueda: "", filtro: "Todos" },
     tarifaApertura,
   ).totales;
@@ -211,10 +186,16 @@ export async function leerDirectorioProduccion(solicitud: SolicitudDirectorio) {
     comprobacion.pendientes !== resumen.titulares_con_saldo
   )
     throw Error("Los saldos de apertura no concilian");
-  return paginaDirectorio(proyectar(dia, valor), solicitud, valor);
+  if (recibos.some((r) => !idsTitulares.has(r.id)))
+    throw Error("Recibo sin titular del padrón");
+  return paginaDirectorio(
+    proyectar(dia, valor).map((t) => aplicar(t, recibos)),
+    solicitud,
+    valor,
+  );
 }
 
-export async function leerFichaProduccion(titularId: string) {
+export async function leerBaseTitularProduccion(titularId: string) {
   const { db, dia, valor, corte } = await contexto();
   const [ts, ps] = await Promise.all([
     titulares(db, titularId),
@@ -227,12 +208,29 @@ export async function leerFichaProduccion(titularId: string) {
     ps.map((p) => p.id),
   );
   // El documento se usa en el buscador del servidor y no se entrega a la ficha.
-  return proyectarTitularHistorico(
+  return baseTitularHistorico(
     { id: t.$id, nombre: t.nombre },
     ps,
     cs,
     dia,
     valor,
     corte,
+  );
+}
+
+export async function leerFichaProduccion(titularId: string) {
+  const [base, { recibos }] = await Promise.all([
+    leerBaseTitularProduccion(titularId),
+    leerCaja(),
+  ]);
+  return aplicar(
+    {
+      id: base.id,
+      nombre: base.nombre,
+      puntos: base.puntos,
+      periodosPuntos: base.periodosPuntos,
+      registros: base.registros,
+    },
+    recibos,
   );
 }

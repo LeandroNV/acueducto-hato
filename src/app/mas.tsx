@@ -8,7 +8,9 @@ import {
   Settings2,
   ChevronDown,
 } from "lucide-react";
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import { consultarRecibosProduccion } from "@/features/pagos/acciones-recibos-produccion";
+import type { PaginaRecibos } from "@/features/pagos/recibos-produccion";
 import { Button } from "@/components/ui/button";
 import { salir } from "@/features/acceso/acciones";
 import { buscar, cop } from "@/features/titulares/dominio";
@@ -32,6 +34,7 @@ export function Mas({
   recibos,
   persistente,
   produccion = false,
+  cajaProduccion = false,
   tarifaVigente,
   administracionTarifas,
   asignar,
@@ -42,6 +45,7 @@ export function Mas({
   recibos: Recibo[];
   persistente: boolean;
   produccion?: boolean;
+  cajaProduccion?: boolean;
   tarifaVigente?: number;
   administracionTarifas?: { historial: TarifaRegistrada[]; hoy: string };
   asignar: (rol: Rol) => void;
@@ -50,6 +54,61 @@ export function Mas({
   const [seccion, seleccionar] = useState<Seccion>("Recibos");
   const [consulta, escribir] = useState("");
   const [estado, filtrar] = useState<(typeof estados)[number]>("Todos");
+  const [pagina, cargarPagina] = useState<PaginaRecibos>();
+  const [cursores, guardarCursores] = useState<(string | undefined)[]>([
+    undefined,
+  ]);
+  const [cargando, ocupar] = useState(produccion);
+  const [error, indicarError] = useState("");
+  const [revision, actualizar] = useState(0);
+  const cursor = cursores.at(-1);
+  function recargar() {
+    ocupar(true);
+    indicarError("");
+    actualizar((n) => n + 1);
+  }
+  function cambiarBusqueda(q: string) {
+    escribir(q);
+    guardarCursores([undefined]);
+    if (produccion) {
+      ocupar(true);
+      indicarError("");
+    }
+  }
+  function cambiarEstado(e: typeof estado) {
+    if (estado === e) return;
+    filtrar(e);
+    guardarCursores([undefined]);
+    if (produccion) {
+      ocupar(true);
+      indicarError("");
+    }
+  }
+  useEffect(() => {
+    if (!produccion || seccion !== "Recibos") return;
+    let cancelado = false;
+    const demora = setTimeout(async () => {
+      try {
+        const r = await consultarRecibosProduccion({
+          busqueda: consulta,
+          estado,
+          cursor,
+        });
+        if (cancelado) return;
+        if (r.ok) cargarPagina(r.pagina);
+        else indicarError(r.mensaje);
+      } catch {
+        if (!cancelado)
+          indicarError("No se pudo consultar el historial. Reintenta.");
+      } finally {
+        if (!cancelado) ocupar(false);
+      }
+    }, 250);
+    return () => {
+      cancelado = true;
+      clearTimeout(demora);
+    };
+  }, [produccion, seccion, consulta, estado, cursor, revision]);
   const puedeVerTarifa = tarifaVigente !== undefined;
   const secciones = [
     { nombre: "Recibos" as const, Icon: ReceiptText },
@@ -61,15 +120,25 @@ export function Mas({
   const coincidencias = recibos.filter((r) =>
     buscar(r.nombre + " " + r.numero).includes(buscar(consulta)),
   );
-  const cantidades = {
-    Todos: coincidencias.length,
-    Registrados: coincidencias.filter((r) => !r.reverso).length,
-    Anulados: coincidencias.filter((r) => !!r.reverso).length,
-  };
-  const visibles = coincidencias.filter(
+  const cantidades =
+    produccion && pagina
+      ? pagina.cantidades
+      : {
+          Todos: coincidencias.length,
+          Registrados: coincidencias.filter((r) => !r.reverso).length,
+          Anulados: coincidencias.filter((r) => !!r.reverso).length,
+        };
+  const visiblesLocales = coincidencias.filter(
     (r) =>
       estado === "Todos" || (estado === "Anulados" ? !!r.reverso : !r.reverso),
   );
+  const visibles = produccion
+    ? cargando || error
+      ? []
+      : (pagina?.recibos ?? [])
+    : visiblesLocales;
+  const resultados = produccion ? (pagina?.resultados ?? 0) : visibles.length;
+  const total = produccion ? (pagina?.total ?? 0) : recibos.length;
   return (
     <section className="mas">
       <div
@@ -82,7 +151,11 @@ export function Mas({
             key={nombre}
             type="button"
             aria-pressed={seccion === nombre}
-            onClick={() => seleccionar(nombre)}
+            onClick={() => {
+              seleccionar(nombre);
+              if (produccion && nombre === "Recibos" && nombre !== seccion)
+                recargar();
+            }}
           >
             <Icon size={19} aria-hidden />
             {nombre}
@@ -109,7 +182,8 @@ export function Mas({
                 type="search"
                 placeholder="Nombre o número de recibo"
                 value={consulta}
-                onChange={(e) => escribir(e.target.value)}
+                maxLength={160}
+                onChange={(e) => cambiarBusqueda(e.target.value)}
               />
             </div>
           </label>
@@ -122,7 +196,7 @@ export function Mas({
               <button
                 key={e}
                 aria-pressed={estado === e}
-                onClick={() => filtrar(e)}
+                onClick={() => cambiarEstado(e)}
               >
                 {e === "Registrados" && !persistente ? "Simulados" : e}{" "}
                 <span>{cantidades[e]}</span>
@@ -130,8 +204,20 @@ export function Mas({
             ))}
           </div>
           <p className="mas-conteo" role="status">
-            {visibles.length} {visibles.length === 1 ? "recibo" : "recibos"}
+            {produccion && cargando
+              ? "Consultando recibos…"
+              : error
+                ? "Consulta no disponible"
+                : `${resultados} ${resultados === 1 ? "recibo" : "recibos"}`}
           </p>
+          {error && (
+            <div className="aviso" role="alert">
+              {error}{" "}
+              <Button variant="outline" onClick={recargar}>
+                Reintentar
+              </Button>
+            </div>
+          )}
           {visibles.length ? (
             <div className="mas-lista-recibos">
               {visibles.map((r) => (
@@ -139,37 +225,75 @@ export function Mas({
                   key={r.numero}
                   r={r}
                   persistente={persistente}
-                  rol={produccion ? "consulta" : rol}
+                  rol={produccion && !cajaProduccion ? "consulta" : rol}
+                  produccion={produccion}
+                  alAnular={produccion ? recargar : undefined}
                   revertir={(motivo) => revertir(r, motivo)}
                 />
               ))}
             </div>
-          ) : (
+          ) : !cargando && !error ? (
             <div className="mas-vacio">
               <ReceiptText size={28} aria-hidden />
-              <h3>
-                {recibos.length ? "Sin resultados" : "Aún no hay recibos"}
-              </h3>
+              <h3>{total ? "Sin resultados" : "Aún no hay recibos"}</h3>
               <p>
-                {recibos.length
+                {total
                   ? "Prueba con otro nombre, número o estado."
                   : produccion
-                    ? "Los recibos nuevos aparecerán al habilitar la caja. Los pagos históricos se pueden consultar en la ficha del titular."
+                    ? cajaProduccion
+                      ? "Los nuevos cobros aparecerán aquí. Los pagos históricos están en la ficha del titular."
+                      : "Los recibos nuevos aparecerán al habilitar la caja. Los pagos históricos se pueden consultar en la ficha del titular."
                     : "Los cobros registrados aparecerán aquí."}
               </p>
-              {recibos.length > 0 && (
+              {total > 0 && (
                 <Button
                   variant="outline"
                   onClick={() => {
-                    escribir("");
-                    filtrar("Todos");
+                    cambiarBusqueda("");
+                    cambiarEstado("Todos");
                   }}
                 >
                   Limpiar filtros
                 </Button>
               )}
             </div>
-          )}
+          ) : null}
+          {produccion &&
+            pagina &&
+            !cargando &&
+            !error &&
+            pagina.resultados > 0 && (
+              <div
+                className="paginacion-directorio"
+                role="group"
+                aria-label="Página de recibos"
+              >
+                <Button
+                  variant="outline"
+                  disabled={cursores.length === 1}
+                  onClick={() => {
+                    ocupar(true);
+                    guardarCursores((c) => c.slice(0, -1));
+                  }}
+                >
+                  Anterior
+                </Button>
+                <span>
+                  {pagina.desde}–{pagina.desde + pagina.recibos.length - 1} de{" "}
+                  {pagina.resultados}
+                </span>
+                <Button
+                  variant="outline"
+                  disabled={!pagina.siguiente}
+                  onClick={() => {
+                    ocupar(true);
+                    guardarCursores((c) => [...c, pagina.siguiente]);
+                  }}
+                >
+                  Siguiente
+                </Button>
+              </div>
+            )}
         </section>
       ) : seccion === "Tarifas" ? (
         !produccion && rol === "admin" && administracionTarifas ? (
@@ -189,7 +313,7 @@ export function Mas({
             </div>
             <p className="pista">
               {produccion
-                ? "La modificación de tarifas se habilitará junto con la caja."
+                ? "La modificación de tarifas se habilitará en una etapa posterior."
                 : "El administrador puede registrar cambios de tarifa."}
             </p>
           </section>
@@ -238,7 +362,9 @@ export function Mas({
               <h3>Sobre esta versión</h3>
               <p>
                 {produccion
-                  ? "Padrón real conciliado disponible en modo consulta privada. Los cobros todavía no están habilitados."
+                  ? cajaProduccion
+                    ? "Entorno de producción. Los cobros y anulaciones quedan en el libro contable real."
+                    : "Padrón real conciliado disponible en modo consulta privada. Los cobros todavía no están habilitados."
                   : persistente
                     ? "Entorno de desarrollo con datos ficticios. Los recibos de prueba se conservan en Appwrite Dev."
                     : "Explora el padrón ficticio y selecciona cuotas para practicar. La simulación se borra al recargar la página."}{" "}

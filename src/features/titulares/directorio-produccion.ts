@@ -43,14 +43,14 @@ export type DirectorioProduccion = {
 };
 export const TAMANO_PAGINA = 20;
 
-export function proyectarTitularHistorico(
+export function baseTitularHistorico(
   titular: Identificacion,
   periodos: PeriodoPunto[],
   cuotas: CuotaHistorica[],
   dia: string,
   valor: number,
   corteApertura: number,
-): Titular {
+): Titular & { idsPuntos: string[] } {
   const propios = [...periodos].sort((a, b) =>
     a.id.localeCompare(b.id, "es", { numeric: true }),
   );
@@ -103,16 +103,43 @@ export function proyectarTitularHistorico(
       p.ultimo_anio ?? undefined,
     );
   });
+  return {
+    ...titular,
+    puntos: propios.filter((p) => p.ultimo_anio === null).length,
+    idsPuntos: propios.map((p) => p.id),
+    periodosPuntos: propios.map((p, indice) => ({
+      punto: indice + 1,
+      desde: p.primer_anio,
+      hasta: p.ultimo_anio ?? undefined,
+    })),
+    registros,
+  };
+}
+
+export function proyectarTitularHistorico(
+  titular: Identificacion,
+  periodos: PeriodoPunto[],
+  cuotas: CuotaHistorica[],
+  dia: string,
+  valor: number,
+  corteApertura: number,
+): Titular {
+  const base = baseTitularHistorico(
+    titular,
+    periodos,
+    cuotas,
+    dia,
+    valor,
+    corteApertura,
+  );
   return aplicar(
     {
-      ...titular,
-      puntos: propios.filter((p) => p.ultimo_anio === null).length,
-      periodosPuntos: propios.map((p, indice) => ({
-        punto: indice + 1,
-        desde: p.primer_anio,
-        hasta: p.ultimo_anio ?? undefined,
-      })),
-      registros,
+      id: base.id,
+      nombre: base.nombre,
+      puntos: base.puntos,
+      periodosPuntos: base.periodosPuntos,
+      registros: base.registros,
+      ...(base.documento ? { documento: base.documento } : {}),
     },
     [],
   );

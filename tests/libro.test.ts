@@ -58,6 +58,13 @@ test("un cobro y su anulación concilian con sus asientos sin modificar el recib
     ),
     0,
   );
+  tablas.recibos.push({ ...tablas.recibos[0], $id: "recibo-sin-auditoria" });
+  assert.throws(
+    () =>
+      proyectarLibro(eventos, tablas as Parameters<typeof proyectarLibro>[1]),
+    /sin movimiento auditado/,
+  );
+  tablas.recibos.pop();
   tablas.movimientos_saldo.pop();
   assert.throws(
     () =>

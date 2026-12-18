@@ -1,12 +1,14 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { identidad } from "@/features/acceso/sesion";
+import { config, identidad } from "@/features/acceso/sesion";
 import {
   ConflictoCaja,
   guardarMovimiento,
 } from "@/infraestructura/appwrite/caja";
 import { leerPadronDev } from "@/infraestructura/appwrite/padron";
+import { leerBaseTitularProduccion } from "@/infraestructura/appwrite/padron-produccion";
+import { proyectoProduccion } from "@/features/acceso/entorno";
 import { adjuntarCargos } from "./cargos";
 import { anula, anular, aplicar, cobra, registrar } from "./dominio";
 import {
@@ -44,9 +46,12 @@ export async function confirmarCobro(datos: unknown): Promise<ResultadoCaja> {
       "cobro",
       async (recibos, cargos) => {
         const ahora = new Date();
-        const base = (await leerPadronDev(ahora)).titulares.find(
-          (t) => t.id === solicitud.titular,
-        );
+        const base =
+          config()?.project === proyectoProduccion
+            ? await leerBaseTitularProduccion(solicitud.titular)
+            : (await leerPadronDev(ahora)).titulares.find(
+                (t) => t.id === solicitud.titular,
+              );
         if (!base) throw new ConflictoCaja("El titular ya no está disponible.");
         try {
           return {

@@ -8,15 +8,13 @@ import { proyectarLibro } from "./proyeccion-libro";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { config } from "@/features/acceso/sesion";
-import { proyectoDev } from "@/features/acceso/entorno";
+import { proyectoDev, proyectoProduccion } from "@/features/acceso/entorno";
 import type { Recibo } from "@/features/pagos/dominio";
 import {
   reciboGuardado,
   tipoMovimiento,
   type TipoMovimiento,
 } from "@/features/pagos/movimiento";
-
-const tabla = "movimientos_caja_dev";
 
 const fila = z.object({
   $id: z.string(),
@@ -29,14 +27,37 @@ const fila = z.object({
   huella: z.string().length(64),
 });
 
+export function cajaProduccionHabilitada() {
+  return (
+    config()?.project === proyectoProduccion &&
+    process.env.HATO_PRODUCCION_COBROS === "habilitado" &&
+    !!process.env.APPWRITE_ROWS_WRITE_KEY
+  );
+}
+
 function almacen(escritura = false) {
   const cfg = config();
   const databaseId = process.env.APPWRITE_DATABASE_ID;
   const key = escritura
     ? process.env.APPWRITE_ROWS_WRITE_KEY
     : process.env.APPWRITE_ROWS_READ_KEY;
-  if (cfg?.project !== proyectoDev || !databaseId || !key)
-    throw Error("Caja Dev sin configurar");
+  const produccion = cfg?.project === proyectoProduccion;
+  if (
+    !cfg ||
+    (cfg.project !== proyectoDev && !produccion) ||
+    databaseId !== "acueducto" ||
+    !key
+  )
+    throw Error("Caja sin configurar");
+  if (
+    produccion &&
+    (cfg.endpoint !== "https://nyc.cloud.appwrite.io/v1" ||
+      cfg.team !== "personal" ||
+      (escritura && !cajaProduccionHabilitada()))
+  )
+    throw new ConflictoCaja(
+      "Los cobros de producción todavía no están habilitados.",
+    );
   return {
     db: new TablesDB(
       new Client()
@@ -45,13 +66,18 @@ function almacen(escritura = false) {
         .setKey(key),
     ),
     databaseId,
-    tableId: tabla,
+    produccion,
+    tableId: produccion ? "movimientos_caja" : "movimientos_caja_dev",
+    operacionesId: produccion ? "operaciones" : "operaciones_dev",
   };
 }
 
-async function historial() {
-  const { db, databaseId } = almacen();
-  const eventos = (await listarFilas(db, databaseId, tabla, "revision")).map(
+async function historial({
+  db,
+  databaseId,
+  tableId,
+}: ReturnType<typeof almacen>) {
+  const eventos = (await listarFilas(db, databaseId, tableId, "revision")).map(
     (x) => fila.parse(x),
   );
   if (eventos.some((m, i) => m.revision !== i + 1))
@@ -59,8 +85,10 @@ async function historial() {
   return eventos;
 }
 
-async function leerLibro(eventos: Awaited<ReturnType<typeof historial>>) {
-  const { db, databaseId } = almacen();
+async function leerLibro(
+  { db, databaseId }: ReturnType<typeof almacen>,
+  eventos: Awaited<ReturnType<typeof historial>>,
+) {
   const tablas = await Promise.all(
     [
       "recibos",
@@ -76,13 +104,50 @@ async function leerLibro(eventos: Awaited<ReturnType<typeof historial>>) {
   return proyectarLibro(eventos, Object.fromEntries(tablas));
 }
 
-export async function leerCajaDev() {
-  const { db, databaseId } = almacen();
-  const [recibos, cargos] = await Promise.all([
-    leerLibro(await historial()),
-    leerCargos(db, databaseId),
-  ]);
-  return { recibos: recibos.reverse(), cargos };
+async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
+  const { db, databaseId, produccion } = lectura;
+  for (let i = 0; i < 4; i++) {
+    const operaciones = await leerOperaciones(db, databaseId, produccion);
+    try {
+      const movimientos = await historial(lectura);
+      const [recibos, cargos] = await Promise.all([
+        leerLibro(lectura, movimientos),
+        leerCargos(db, databaseId, produccion),
+      ]);
+      const despues = await leerOperaciones(db, databaseId, produccion);
+      if (operaciones.length !== despues.length) continue;
+      if (
+        produccion &&
+        (operaciones.length !== movimientos.length ||
+          operaciones.some((o, i) => {
+            const m = movimientos[i];
+            return (
+              !m ||
+              o.$id !== m.$id ||
+              o.tipo !== m.tipo ||
+              o.actor_id !== m.actor_id ||
+              o.huella !== m.huella
+            );
+          }) ||
+          cargos.cargos.length ||
+          cargos.anulados.length)
+      )
+        throw Error("El libro operativo no concilia con su auditoría");
+      return { operaciones, movimientos, recibos, cargos };
+    } catch (e) {
+      if (
+        (await leerOperaciones(db, databaseId, produccion)).length ===
+        operaciones.length
+      )
+        throw e;
+    }
+  }
+  throw new ConflictoCaja("Hay otra operación en curso. Vuelve a consultar.");
+}
+
+export async function leerCaja() {
+  const { recibos, cargos } = await leerSnapshot(almacen());
+  return { recibos: [...recibos].reverse(), cargos };
 }
 export class ConflictoCaja extends Error {}
 
@@ -103,10 +168,20 @@ export async function ejecutarCaja(
     .digest("hex");
   const escritura = almacen(true);
   const lectura = almacen();
+  if (escritura.produccion && tipo !== "cobro" && tipo !== "anulacion")
+    throw new ConflictoCaja(
+      "Esta operación todavía no está habilitada en producción.",
+    );
+  if (escritura.produccion)
+    await lectura.db.getRow({
+      databaseId: lectura.databaseId,
+      tableId: "apertura",
+      rowId: "inicial",
+    });
   for (let intento = 0; intento < 4; intento++) {
     // Leer la revisión antes de los saldos. Cualquier operación concurrente compite por esta revisión.
-    const operaciones = await leerOperaciones(lectura.db, lectura.databaseId);
-    const movimientos = await historial();
+    const { operaciones, movimientos, recibos, cargos } =
+      await leerSnapshot(lectura);
     const anterior =
       operaciones.find((o) => o.$id === solicitud.intento) ??
       movimientos.find((o) => o.$id === solicitud.intento);
@@ -117,10 +192,6 @@ export async function ejecutarCaja(
         );
       return;
     }
-    const [recibos, cargos] = await Promise.all([
-      leerLibro(movimientos),
-      leerCargos(lectura.db, lectura.databaseId),
-    ]);
     const asientos = await preparar({
       recibos,
       cargos,
@@ -129,7 +200,7 @@ export async function ejecutarCaja(
     try {
       await guardarAsientos(escritura.db, escritura.databaseId, [
         {
-          tableId: "operaciones_dev",
+          tableId: escritura.operacionesId,
           rowId: solicitud.intento,
           data: {
             revision: operaciones.length + 1,
@@ -167,7 +238,7 @@ export async function guardarMovimiento(
       const { recibo, puntos } = await calcular(recibos, cargos);
       return [
         {
-          tableId: tabla,
+          tableId: almacen().tableId,
           rowId: solicitud.intento,
           data: {
             revision: revisionRecibos + 1,
