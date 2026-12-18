@@ -1,6 +1,6 @@
 # Acceso del personal
 
-La aplicación se inicia en modo demo con personas ficticias y cobros en memoria. El selector de roles existe solo para practicar. El modo Appwrite habilita la lectura del padrón ficticio y la caja persistente exclusivamente en Acueducto Hato Dev.
+La aplicación se inicia en modo demo con personas ficticias y cobros en memoria. El selector de roles existe solo para practicar. El modo Appwrite permite caja persistente con datos ficticios en Acueducto Hato Dev y consulta privada de la apertura conciliada en Acueducto Hato Producción.
 
 ## Activación en desarrollo
 
@@ -14,3 +14,13 @@ El proyecto principal está reservado. La creación de un entorno en el mismo pr
 ## Límites actuales
 
 Las pruebas locales cubren la resolución de roles y los recorridos de interfaz. El acceso remoto se verificó con cuentas ficticias en Dev. No introducir información personal en la demo. La clave de sesiones no debe utilizarse para administrar usuarios o datos.
+
+## Consulta privada de producción
+
+El proyecto principal tiene su padrón importado y una apertura conciliada. El modo Appwrite reconoce de forma explícita los dos identificadores de proyecto. Las sesiones de Dev y producción usan cookies HttpOnly distintas, por lo que iniciar o cerrar sesión en uno no modifica la del otro en el mismo equipo.
+
+Para la primera verificación de producción, configurar exclusivamente `APPWRITE_ENDPOINT=https://nyc.cloud.appwrite.io/v1`, `APPWRITE_PROJECT_ID=6b22e61c00061def4a46`, `APPWRITE_DATABASE_ID=acueducto`, `APPWRITE_TEAM_ID=personal`, `HATO_MODO=appwrite` y claves distintas de producción con scopes `sessions.write` y `rows.read`. Mantener `APPWRITE_ROWS_WRITE_KEY` ausente en esta etapa. La base permanece deshabilitada para clientes directos. El servidor verifica la pertenencia al equipo y el rol en cada consulta, además de verificar la apertura y que el libro operativo aún esté vacío.
+
+El directorio se filtra en servidor por nombre o documento y por saldo, con cursor estable por identificador y hasta veinte filas por respuesta. Las respuestas del listado solo contienen identificador, nombre, cantidad de puntos y saldo. La ficha se solicita aparte por identificador: incluye las anualidades históricas y los períodos exigibles, incluso para puntos retirados o con primera anualidad futura. No se envían al navegador el documento de búsqueda ni el padrón íntegro. El modo consulta no ofrece cobros, cargos, anulaciones o edición de tarifas.
+
+La verificación con cuentas reales empieza después de crear el equipo y sus membresías confirmadas. Antes de habilitar caja, integrar las operaciones del libro de producción en el cálculo y validar concurrencia, reintentos y roles. Si aparecen operaciones antes de esa integración, el directorio deja de mostrar los saldos de apertura para evitar presentar una cartera obsoleta.

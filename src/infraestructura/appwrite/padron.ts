@@ -2,6 +2,7 @@ import "server-only";
 import { Client, Query, TablesDB, type Models } from "node-appwrite";
 import { z } from "zod";
 import { config } from "@/features/acceso/sesion";
+import { proyectoDev } from "@/features/acceso/entorno";
 import {
   fechaBogota,
   proyectarCuotas,
@@ -31,7 +32,7 @@ const cuota = z.discriminatedUnion("estado", [
   }),
 ]);
 
-async function filas<T>(
+export async function filas<T>(
   db: TablesDB,
   databaseId: string,
   tableId: string,
@@ -48,6 +49,7 @@ async function filas<T>(
         databaseId,
         tableId,
         total: false,
+        ttl: 0,
         queries: [
           Query.select(campos),
           ...filtros,
@@ -75,7 +77,7 @@ export async function leerPadronDev(ahora = new Date()): Promise<{
   const cfg = config();
   const databaseId = process.env.APPWRITE_DATABASE_ID;
   const clave = process.env.APPWRITE_ROWS_READ_KEY;
-  if (cfg?.project !== "6b243d14000182a6e3a0" || !databaseId || !clave)
+  if (cfg?.project !== proyectoDev || !databaseId || !clave)
     throw new Error("Lectura de padrón sin configurar");
 
   const db = new TablesDB(

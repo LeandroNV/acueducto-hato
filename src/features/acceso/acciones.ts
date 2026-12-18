@@ -2,9 +2,10 @@
 import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
-import { config, cuenta, cookie } from "./sesion";
+import { config, cuenta } from "./sesion";
 export async function entrar(_: string, datos: FormData) {
-  if (!config()) return "El acceso todavía no está configurado.";
+  const cfg = config();
+  if (!cfg) return "El acceso todavía no está configurado.";
   const entrada = z
     .object({ email: z.email().max(254), password: z.string().min(1).max(256) })
     .safeParse({ email: datos.get("email"), password: datos.get("password") });
@@ -12,7 +13,7 @@ export async function entrar(_: string, datos: FormData) {
   try {
     const session = await cuenta().createEmailPasswordSession(entrada.data);
     if (!session.secret) return "No se pudo abrir la sesión.";
-    (await cookies()).set(cookie, session.secret, {
+    (await cookies()).set(cfg.cookie, session.secret, {
       secure: true,
       httpOnly: true,
       path: "/",
@@ -25,8 +26,10 @@ export async function entrar(_: string, datos: FormData) {
   redirect("/");
 }
 export async function salir() {
+  const cfg = config();
+  if (!cfg) redirect("/acceso");
   const jar = await cookies();
-  const secret = jar.get(cookie)?.value;
+  const secret = jar.get(cfg.cookie)?.value;
   let fallo = false;
   if (secret) {
     try {
@@ -35,7 +38,7 @@ export async function salir() {
       fallo = true;
     }
   }
-  jar.set(cookie, "", {
+  jar.set(cfg.cookie, "", {
     path: "/",
     secure: true,
     httpOnly: true,

@@ -1016,3 +1016,24 @@ body:has(.acceso) {
 .recibo-compacto:only-child .recibo-desplegable:not([open]) .recibo-fila {
   border-radius: 1rem;
 }
+
+.paginacion-directorio {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.65rem;
+  padding-top: 1rem;
+  font-size: 0.95rem;
+  color: var(--secundario);
+}
+.paginacion-directorio span {
+  text-align: center;
+}
+.paginacion-directorio button {
+  min-height: 44px;
+}
+.produccion-aviso {
+  margin: -0.4rem 0 1rem;
+  font-size: 0.95rem;
+}

@@ -31,6 +31,7 @@ export function Mas({
   rol,
   recibos,
   persistente,
+  produccion = false,
   tarifaVigente,
   administracionTarifas,
   asignar,
@@ -40,6 +41,7 @@ export function Mas({
   rol: Rol;
   recibos: Recibo[];
   persistente: boolean;
+  produccion?: boolean;
   tarifaVigente?: number;
   administracionTarifas?: { historial: TarifaRegistrada[]; hoy: string };
   asignar: (rol: Rol) => void;
@@ -91,7 +93,13 @@ export function Mas({
         <section className="mas-recibos" aria-labelledby="titulo-recibos">
           <div className="mas-encabezado">
             <h2 id="titulo-recibos">Historial de recibos</h2>
-            <small>{persistente ? "Desarrollo" : "Simulación"}</small>
+            <small>
+              {produccion
+                ? "Producción"
+                : persistente
+                  ? "Desarrollo"
+                  : "Simulación"}
+            </small>
           </div>
           <label className="mas-busqueda">
             <span>Buscar recibo</span>
@@ -131,7 +139,7 @@ export function Mas({
                   key={r.numero}
                   r={r}
                   persistente={persistente}
-                  rol={rol}
+                  rol={produccion ? "consulta" : rol}
                   revertir={(motivo) => revertir(r, motivo)}
                 />
               ))}
@@ -145,7 +153,9 @@ export function Mas({
               <p>
                 {recibos.length
                   ? "Prueba con otro nombre, número o estado."
-                  : "Los cobros registrados aparecerán aquí."}
+                  : produccion
+                    ? "Los recibos nuevos aparecerán al habilitar la caja. Los pagos históricos se pueden consultar en la ficha del titular."
+                    : "Los cobros registrados aparecerán aquí."}
               </p>
               {recibos.length > 0 && (
                 <Button
@@ -162,7 +172,7 @@ export function Mas({
           )}
         </section>
       ) : seccion === "Tarifas" ? (
-        rol === "admin" && administracionTarifas ? (
+        !produccion && rol === "admin" && administracionTarifas ? (
           <AdministracionTarifas
             tarifas={administracionTarifas.historial}
             hoy={administracionTarifas.hoy}
@@ -178,7 +188,9 @@ export function Mas({
               <strong>{cop(tarifaVigente ?? 0)}</strong>
             </div>
             <p className="pista">
-              El administrador puede registrar cambios de tarifa.
+              {produccion
+                ? "La modificación de tarifas se habilitará junto con la caja."
+                : "El administrador puede registrar cambios de tarifa."}
             </p>
           </section>
         )
@@ -225,10 +237,12 @@ export function Mas({
             <div>
               <h3>Sobre esta versión</h3>
               <p>
-                {persistente
-                  ? "Entorno de desarrollo con datos ficticios. Los recibos de prueba se conservan en Appwrite Dev."
-                  : "Explora el padrón ficticio y selecciona cuotas para practicar. La simulación se borra al recargar la página."}{" "}
-                No ingreses datos personales.
+                {produccion
+                  ? "Padrón real conciliado disponible en modo consulta privada. Los cobros todavía no están habilitados."
+                  : persistente
+                    ? "Entorno de desarrollo con datos ficticios. Los recibos de prueba se conservan en Appwrite Dev."
+                    : "Explora el padrón ficticio y selecciona cuotas para practicar. La simulación se borra al recargar la página."}{" "}
+                {!produccion && "No ingreses datos personales."}
               </p>
               <h3>Cómo leer la ficha</h3>
               <p>

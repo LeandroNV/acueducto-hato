@@ -8,6 +8,7 @@ import { proyectarLibro } from "./proyeccion-libro";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { config } from "@/features/acceso/sesion";
+import { proyectoDev } from "@/features/acceso/entorno";
 import type { Recibo } from "@/features/pagos/dominio";
 import {
   reciboGuardado,
@@ -16,7 +17,7 @@ import {
 } from "@/features/pagos/movimiento";
 
 const tabla = "movimientos_caja_dev";
-const dev = "6b243d14000182a6e3a0";
+
 const fila = z.object({
   $id: z.string(),
   revision: z.number().int().positive(),
@@ -34,7 +35,7 @@ function almacen(escritura = false) {
   const key = escritura
     ? process.env.APPWRITE_ROWS_WRITE_KEY
     : process.env.APPWRITE_ROWS_READ_KEY;
-  if (cfg?.project !== dev || !databaseId || !key)
+  if (cfg?.project !== proyectoDev || !databaseId || !key)
     throw Error("Caja Dev sin configurar");
   return {
     db: new TablesDB(

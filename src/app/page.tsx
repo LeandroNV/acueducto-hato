@@ -1,6 +1,10 @@
 import Panel from "./panel";
 import { muestra } from "@/features/titulares/demo";
-import { perfil } from "@/features/acceso/sesion";
+import { salir } from "@/features/acceso/acciones";
+import { Button } from "@/components/ui/button";
+import { config, perfil } from "@/features/acceso/sesion";
+import { leerDirectorioProduccion } from "@/infraestructura/appwrite/padron-produccion";
+import { proyectoProduccion } from "@/features/acceso/entorno";
 import { leerPadronDev } from "@/infraestructura/appwrite/padron";
 import { leerCajaDev } from "@/infraestructura/appwrite/caja";
 import { adjuntarCargos } from "@/features/pagos/cargos";
@@ -11,6 +15,36 @@ export default async function Page() {
   if (modo === "demo") return <Panel datos={muestra} />;
   const rol = await perfil();
   if (!rol || rol === "denegado") redirect("/acceso");
+  if (config()?.project === proyectoProduccion) {
+    const directorio = await leerDirectorioProduccion({
+      busqueda: "",
+      filtro: "Todos",
+    }).catch(() => null);
+    if (!directorio)
+      return (
+        <main>
+          <h1>Consulta no disponible</h1>
+          <p role="alert">
+            No se pudo consultar el padrón de producción. Vuelve a iniciar
+            sesión o reintenta.
+          </p>
+          <form action={salir} className="mt-4">
+            <Button type="submit" variant="outline">
+              Cerrar sesión
+            </Button>
+          </form>
+        </main>
+      );
+    return (
+      <Panel
+        datos={[]}
+        perfil={rol}
+        recibosPersistentes={[]}
+        tarifaVigente={directorio.tarifa}
+        produccion={directorio}
+      />
+    );
+  }
   const lectura = await Promise.all([leerPadronDev(), leerCajaDev()]).catch(
     () => null,
   );

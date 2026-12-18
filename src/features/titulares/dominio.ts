@@ -20,6 +20,7 @@ export type Titular = {
   credito?: number;
   documento?: string;
   puntos: number;
+  periodosPuntos?: { punto: number; desde: number; hasta?: number }[];
   registros: Registro[];
 };
 export function buscar(texto: string) {
@@ -32,7 +33,10 @@ export function buscar(texto: string) {
 }
 export function coincide(t: Titular, q: string) {
   const filtro = buscar(q);
-  return buscar(t.nombre).includes(filtro) || !!t.documento?.includes(filtro);
+  return (
+    buscar(t.nombre).includes(filtro) ||
+    (!!t.documento && buscar(t.documento).includes(filtro))
+  );
 }
 export function pendiente(registros: Registro[]) {
   return registros.reduce((sum, r) => {

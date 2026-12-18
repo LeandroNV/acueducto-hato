@@ -34,3 +34,7 @@ Anular con motivo en otra transacción, conservar aplicaciones históricas, reca
 ## Referencias
 
 [Next.js](https://nextjs.org/docs/app/getting-started/installation) · [Sesiones SSR](https://appwrite.io/docs/products/auth/server-side-rendering) · [Transacciones](https://appwrite.io/docs/products/databases/transactions) · [Permisos](https://appwrite.io/docs/products/databases/permissions)
+
+## Directorio de producción
+
+La entrada principal diferencia los proyectos de Dev y producción. El directorio real se proyecta en el servidor desde la apertura conciliada, períodos y cuotas históricas, con controles de conteo, pagos y cartera al corte. El navegador solo recibe el resumen paginado (hasta 20 titulares). Búsqueda y filtros se ejecutan mediante acciones de servidor autenticadas. La ficha solicita únicamente los períodos y cuotas del titular seleccionado. En esta primera etapa el modo de producción es de consulta privada, con caja bloqueada; la habilitación de escritura y reconciliación del libro operativo son incrementos posteriores.

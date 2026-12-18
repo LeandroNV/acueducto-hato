@@ -14,7 +14,15 @@ import {
   type Rol,
   type Recibo,
 } from "@/features/pagos/dominio";
-import { useState, useRef } from "react";
+import { useEffect, useState, useRef } from "react";
+import {
+  consultarDirectorioProduccion,
+  consultarFichaProduccion,
+} from "@/features/titulares/acciones-produccion";
+import type {
+  DirectorioProduccion,
+  ResumenTitular,
+} from "@/features/titulares/directorio-produccion";
 import {
   House,
   UsersRound,
@@ -48,14 +56,33 @@ function Puntos({
   titular: Titular;
   anularCargo?: (r: Registro) => void;
 }) {
+  const periodos =
+    titular.periodosPuntos ??
+    Array.from({ length: titular.puntos }, (_, i) => ({
+      punto: i + 1,
+      desde: undefined,
+      hasta: undefined,
+    }));
+  const propios = [
+    ...periodos,
+    ...(titular.registros.some((r) => r.punto === 0)
+      ? [{ punto: 0, desde: undefined, hasta: undefined }]
+      : []),
+  ];
   return (
     <div className="puntos">
-      {[
-        ...Array.from({ length: titular.puntos }, (_, i) => i + 1),
-        ...(titular.registros.some((r) => r.punto === 0) ? [0] : []),
-      ].map((punto) => (
+      {propios.map(({ punto, desde, hasta }) => (
         <section className="punto" key={punto}>
-          <h2>{punto ? "Punto " + punto : "Cargos del titular"}</h2>
+          <h2>
+            {punto ? "Punto " + punto : "Cargos del titular"}{" "}
+            {hasta !== undefined && (
+              <small>Retirado · último período {hasta}</small>
+            )}
+          </h2>
+          {desde !== undefined &&
+            !titular.registros.some((r) => r.punto === punto) && (
+              <p className="pista">Primera anualidad exigible: {desde}</p>
+            )}
           {titular.registros.map((r, j) => {
             if (r.punto !== punto) return null;
             const texto = (
@@ -74,6 +101,9 @@ function Puntos({
                     : r.estado}
                 </span>
                 {"valor" in r && <strong>{cop(r.valor)}</strong>}
+                {r.estado === "Pendiente" && !!r.abonoHistorico && (
+                  <small>Abono histórico: {cop(r.abonoHistorico)}</small>
+                )}
               </>
             );
             return (
@@ -184,8 +214,10 @@ export default function Panel({
   recibosPersistentes,
   tarifaVigente,
   administracionTarifas,
+  produccion,
 }: {
   datos: Titular[];
+  produccion?: DirectorioProduccion;
   perfil?: Rol;
   recibosPersistentes?: Recibo[];
   tarifaVigente?: number;
@@ -196,6 +228,18 @@ export default function Panel({
   const persistente = recibosPersistentes !== undefined;
   const recibos = recibosPersistentes ?? simulados;
   const datos = base.map((t) => aplicar(t, recibos));
+  const puedeCobrar = !produccion && cobra(rol);
+  const [pagina, actualizarPagina] = useState(produccion);
+  const [cursores, guardarCursores] = useState<(string | undefined)[]>([
+    undefined,
+  ]);
+  const [consultando, consultar] = useState(false);
+  const [errorConsulta, indicarErrorConsulta] = useState("");
+  const [cargandoFicha, cargarFicha] = useState<string>();
+  const [errorFicha, indicarErrorFicha] = useState("");
+  const fichaIntento = useRef(0);
+  const consultaInicial = useRef(true);
+  const [reintento, reintentar] = useState(0);
   const [vista, cambiar] = useState<Vista>("Inicio");
   const [filtro, seleccionarFiltro] = useState<Filtro>("Todos");
   const [detalle, mostrarDetalle] = useState<Titular>();
@@ -207,6 +251,30 @@ export default function Panel({
   const [q, filtrar] = useState("");
   const [cliente, cobrarA] = useState<Titular>();
   const titulo = useRef<HTMLHeadingElement>(null);
+  const directorioRef = useRef<HTMLElement>(null);
+  function cancelarFicha() {
+    fichaIntento.current++;
+    cargarFicha(undefined);
+    indicarErrorFicha("");
+  }
+  function prepararConsulta() {
+    cancelarFicha();
+    if (produccion) {
+      consultar(true);
+      indicarErrorConsulta("");
+    }
+  }
+  function cambiarBusqueda(valor: string) {
+    prepararConsulta();
+    filtrar(valor);
+    guardarCursores([undefined]);
+  }
+  function cambiarFiltro(valor: Filtro) {
+    if (valor === filtro) return;
+    prepararConsulta();
+    seleccionarFiltro(valor);
+    guardarCursores([undefined]);
+  }
   function ir(v: Vista, t?: Titular) {
     if (t && v !== "Cobrar") {
       mostrarDetalle(t);
@@ -217,8 +285,11 @@ export default function Panel({
       return;
     }
     if (v !== vista) {
+      prepararConsulta();
       filtrar("");
       seleccionarFiltro("Todos");
+      guardarCursores([undefined]);
+      if (v === "Más") consultar(false);
     }
     cambiar(v);
 
@@ -227,24 +298,108 @@ export default function Panel({
       titulo.current?.focus();
     });
   }
+  const cursor = cursores.at(-1);
+  useEffect(() => {
+    if (!produccion || vista === "Más") return;
+    if (consultaInicial.current) {
+      consultaInicial.current = false;
+      return;
+    }
+    let cancelada = false;
+    const espera = setTimeout(async () => {
+      try {
+        const r = await consultarDirectorioProduccion({
+          busqueda: q,
+          filtro: vista === "Cartera" ? "Pendientes" : filtro,
+          cursor,
+        });
+        if (cancelada) return;
+        if (r.ok) actualizarPagina(r.pagina);
+        else indicarErrorConsulta(r.mensaje);
+      } catch {
+        if (!cancelada)
+          indicarErrorConsulta(
+            "No se pudo consultar el directorio. Inténtalo de nuevo.",
+          );
+      } finally {
+        if (!cancelada) consultar(false);
+      }
+    }, 280);
+    return () => {
+      cancelada = true;
+      clearTimeout(espera);
+    };
+  }, [produccion, q, filtro, vista, cursor, reintento]);
+  async function abrirTitular(id: string) {
+    if (!produccion) {
+      const titular = datos.find((t) => t.id === id);
+      if (titular) ir(vista, titular);
+      return;
+    }
+    const intento = ++fichaIntento.current;
+    cargarFicha(id);
+    indicarErrorFicha("");
+    try {
+      const r = await consultarFichaProduccion(id);
+      if (intento !== fichaIntento.current) return;
+      if (r.ok) mostrarDetalle(r.titular);
+      else indicarErrorFicha(r.mensaje);
+    } catch {
+      if (intento === fichaIntento.current)
+        indicarErrorFicha("No se pudo abrir la ficha. Inténtalo de nuevo.");
+    } finally {
+      if (intento === fichaIntento.current) cargarFicha(undefined);
+    }
+  }
+  function cambiarPagina(siguiente: boolean) {
+    if (siguiente && !pagina?.siguiente) return;
+    prepararConsulta();
+    guardarCursores((prev) =>
+      siguiente ? [...prev, pagina?.siguiente] : prev.slice(0, -1),
+    );
+    requestAnimationFrame(() =>
+      directorioRef.current?.scrollIntoView({ block: "start" }),
+    );
+  }
   const cobrar = vista === "Cobrar";
   const conDeuda = datos.filter((t) => pendiente(t.registros) > 0);
-  const conteos = {
-    Todos: datos.length,
-    Pendientes: conDeuda.length,
-    "Al día": datos.length - conDeuda.length,
+  const totales = pagina?.totales ?? {
+    titulares: datos.length,
+    pendientes: conDeuda.length,
+    puntos: datos.reduce((n, t) => n + t.puntos, 0),
+    saldo: pendiente(datos.flatMap((t) => t.registros)),
   };
-  const lista = datos.filter((t) => {
-    const debe = pendiente(t.registros) > 0;
-    return (
-      coincide(t, q) &&
-      (!(cobrar || vista === "Cartera") || debe) &&
-      (!permiteFiltros ||
-        filtro === "Todos" ||
-        (filtro === "Pendientes" ? debe : !debe))
-    );
-  });
-  const total = pendiente(datos.flatMap((t) => t.registros));
+  const conteos = {
+    Todos: totales.titulares,
+    Pendientes: totales.pendientes,
+    "Al día": totales.titulares - totales.pendientes,
+  };
+  const lista: ResumenTitular[] = produccion
+    ? consultando || errorConsulta
+      ? []
+      : (pagina?.titulares ?? [])
+    : datos
+        .filter((t) => {
+          const debe = pendiente(t.registros) > 0;
+          return (
+            coincide(t, q) &&
+            (!(cobrar || vista === "Cartera") || debe) &&
+            (!permiteFiltros ||
+              filtro === "Todos" ||
+              (filtro === "Pendientes" ? debe : !debe))
+          );
+        })
+        .map((t) => ({
+          id: t.id,
+          nombre: t.nombre,
+          puntos: t.puntos,
+          saldo: pendiente(t.registros),
+        }));
+  const total = totales.saldo;
+  const tarifaMostrada = pagina?.tarifa ?? tarifaVigente;
+  const cantidadResultados = produccion
+    ? (pagina?.resultados ?? 0)
+    : lista.length;
   return (
     <>
       <aside>
@@ -259,12 +414,12 @@ export default function Panel({
         <div className="perfil">
           <CircleUserRound aria-hidden size={21} />
           <span>
-            {perfil ? "Sesión" : "Demo"} · {rol}
+            {produccion ? "Producción" : perfil ? "Sesión" : "Demo"} · {rol}
           </span>
         </div>
         <nav aria-label="Principal">
           {secciones.map((v, i) => {
-            if (v === "Cobrar" && !cobra(rol)) return null;
+            if (v === "Cobrar" && !puedeCobrar) return null;
             const Icon = iconos[i];
             return (
               <button
@@ -283,13 +438,19 @@ export default function Panel({
         <h1 tabIndex={-1} ref={titulo}>
           {vista === "Inicio" ? "Resumen del acueducto" : vista}
         </h1>
+        {produccion && vista !== "Más" && (
+          <p className="pista produccion-aviso">
+            Consulta del padrón · Los cobros aún no están habilitados.
+          </p>
+        )}
         {vista === "Más" ? (
           <Mas
             perfil={perfil}
             rol={rol}
             recibos={recibos}
+            produccion={!!produccion}
             persistente={persistente}
-            tarifaVigente={tarifaVigente}
+            tarifaVigente={tarifaMostrada}
             administracionTarifas={administracionTarifas}
             asignar={asignar}
             revertir={(r, motivo) =>
@@ -309,11 +470,11 @@ export default function Panel({
                   <p className="concepto">Cuotas pendientes</p>
                   <strong>{cop(total)}</strong>
                   <p>
-                    {conDeuda.length} de {datos.length} titulares con saldo
-                    pendiente
+                    {totales.pendientes} de {totales.titulares} titulares con
+                    saldo pendiente
                   </p>
                 </div>
-                {cobra(rol) && (
+                {puedeCobrar && (
                   <Button
                     className="bg-white text-sea hover:bg-cyan-50"
                     onClick={() => ir("Cobrar")}
@@ -330,18 +491,18 @@ export default function Panel({
                   <p className="concepto">Pendiente del padrón</p>
                   <strong>{cop(total)}</strong>
                   <p>
-                    {conDeuda.length} de {datos.length} titulares con saldo
-                    pendiente
+                    {totales.pendientes} de {totales.titulares} titulares con
+                    saldo pendiente
                   </p>
-                  {tarifaVigente !== undefined && (
+                  {tarifaMostrada !== undefined && (
                     <p>
-                      Anualidad vigente <b>{cop(tarifaVigente)}</b>
+                      Anualidad vigente <b>{cop(tarifaMostrada)}</b>
                     </p>
                   )}
                 </div>
               </div>
             ) : null}
-            <section className="directorio">
+            <section className="directorio" ref={directorioRef}>
               <div>
                 <div className="titulo-lista">
                   <h2>
@@ -353,11 +514,7 @@ export default function Panel({
                           ? "Titulares"
                           : "Padrón de titulares"}
                   </h2>
-                  {permiteFiltros && (
-                    <span>
-                      {datos.reduce((n, t) => n + t.puntos, 0)} puntos
-                    </span>
-                  )}
+                  {permiteFiltros && <span>{totales.puntos} puntos</span>}
                 </div>
                 <label htmlFor="busqueda" className="sr-only">
                   Buscar titular por nombre o cédula
@@ -369,7 +526,8 @@ export default function Panel({
                     id="busqueda"
                     placeholder="Buscar por nombre o cédula"
                     value={q}
-                    onChange={(e) => filtrar(e.target.value)}
+                    maxLength={160}
+                    onChange={(e) => cambiarBusqueda(e.target.value)}
                   />
                 </div>
                 {permiteFiltros && (
@@ -383,7 +541,7 @@ export default function Panel({
                         key={opcion}
                         type="button"
                         aria-pressed={filtro === opcion}
-                        onClick={() => seleccionarFiltro(opcion)}
+                        onClick={() => cambiarFiltro(opcion)}
                       >
                         {opcion} <span>({conteos[opcion]})</span>
                       </button>
@@ -392,28 +550,57 @@ export default function Panel({
                 )}
                 <p
                   className={
-                    q || lista.length === 0
+                    produccion || q || lista.length === 0
                       ? "resultados-directorio"
                       : "sr-only"
                   }
                   role="status"
                 >
-                  {lista.length === 0
-                    ? "Sin coincidencias. Revisa el nombre o la cédula."
-                    : lista.length === 1
-                      ? "1 resultado"
-                      : lista.length + " resultados"}
+                  {consultando
+                    ? "Consultando titulares…"
+                    : errorConsulta
+                      ? "Consulta no disponible"
+                      : cantidadResultados === 0
+                        ? "Sin coincidencias. Revisa el nombre o la cédula."
+                        : cantidadResultados === 1
+                          ? "1 resultado"
+                          : `${cantidadResultados} resultados`}
                 </p>
+                {errorConsulta && (
+                  <div className="aviso" role="alert">
+                    {errorConsulta}{" "}
+                    <Button
+                      variant="outline"
+                      onClick={() => {
+                        prepararConsulta();
+                        reintentar((n) => n + 1);
+                      }}
+                    >
+                      Reintentar
+                    </Button>
+                  </div>
+                )}
+                {errorFicha && (
+                  <p className="aviso" role="alert">
+                    {errorFicha}
+                  </p>
+                )}
+                {cargandoFicha && (
+                  <p className="pista" role="status">
+                    Consultando ficha…
+                  </p>
+                )}
               </div>
               {lista.length > 0 && (
                 <ul>
                   {lista.map((t) => {
-                    const deuda = pendiente(t.registros);
+                    const deuda = t.saldo;
                     return (
                       <li key={t.id}>
                         <button
                           className="titular"
-                          onClick={() => ir(vista, t)}
+                          onClick={() => abrirTitular(t.id)}
+                          disabled={!!cargandoFicha}
                         >
                           <span className="avatar" aria-hidden>
                             {t.nombre[0] + t.nombre.split(" ").at(-1)?.[0]}
@@ -442,6 +629,37 @@ export default function Panel({
                   })}
                 </ul>
               )}
+              {produccion &&
+                pagina &&
+                !consultando &&
+                !errorConsulta &&
+                pagina.resultados > 0 && (
+                  <div
+                    className="paginacion-directorio"
+                    role="group"
+                    aria-label="Página de titulares"
+                  >
+                    <Button
+                      variant="outline"
+                      disabled={cursores.length === 1}
+                      onClick={() => cambiarPagina(false)}
+                    >
+                      Anterior
+                    </Button>
+                    <span>
+                      {pagina.titulares.length
+                        ? `${pagina.desde}–${pagina.desde + pagina.titulares.length - 1} de ${pagina.resultados}`
+                        : "Sin titulares en esta página"}
+                    </span>
+                    <Button
+                      variant="outline"
+                      disabled={!pagina.siguiente}
+                      onClick={() => cambiarPagina(true)}
+                    >
+                      Siguiente
+                    </Button>
+                  </div>
+                )}
             </section>
           </>
         )}
@@ -450,7 +668,7 @@ export default function Panel({
         <Detalle
           titular={detalle}
           nuevoCargo={
-            persistente && cobra(rol)
+            persistente && puedeCobrar
               ? () => {
                   editarCargo({ titular: detalle });
                   mostrarDetalle(undefined);
@@ -458,7 +676,7 @@ export default function Panel({
               : undefined
           }
           anularCargo={
-            persistente && anula(rol)
+            persistente && !produccion && anula(rol)
               ? (actual) => {
                   editarCargo({ titular: detalle, actual });
                   mostrarDetalle(undefined);
@@ -468,7 +686,7 @@ export default function Panel({
           persistente={persistente}
           cerrar={() => mostrarDetalle(undefined)}
           iniciarCobro={
-            cobra(rol) && pendiente(detalle.registros) > 0
+            puedeCobrar && pendiente(detalle.registros) > 0
               ? () => {
                   mostrarDetalle(undefined);
                   cobrarA(detalle);

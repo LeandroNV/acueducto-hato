@@ -3,7 +3,7 @@ import { Account, Client, Query } from "node-appwrite";
 import { cookies } from "next/headers";
 import { rolAceptado } from "./permisos";
 
-export const cookie = "__Host-hato";
+import { cookieProyecto } from "./entorno";
 export function config() {
   const {
     APPWRITE_ENDPOINT: endpoint,
@@ -20,7 +20,9 @@ export function config() {
     !key
   )
     return null;
-  return { endpoint, project, team, key };
+  const cookie = cookieProyecto(project);
+  if (!cookie) return null;
+  return { endpoint, project, team, key, cookie };
 }
 export function cuenta(secret?: string) {
   const cfg = config();
@@ -32,8 +34,9 @@ export function cuenta(secret?: string) {
 }
 export async function identidad() {
   const cfg = config();
-  const secret = (await cookies()).get(cookie)?.value;
-  if (!cfg || !secret) return null;
+  if (!cfg) return null;
+  const secret = (await cookies()).get(cfg.cookie)?.value;
+  if (!secret) return null;
   try {
     const user = cuenta(secret);
     const cuentaActual = await user.get();

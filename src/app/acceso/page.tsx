@@ -1,5 +1,6 @@
 import { Paisaje } from "@/components/paisaje";
 import { Waves } from "lucide-react";
+import { proyectoProduccion } from "@/features/acceso/entorno";
 import { config, perfil } from "@/features/acceso/sesion";
 import { salir } from "@/features/acceso/acciones";
 import { Formulario } from "@/features/acceso/formulario";
@@ -26,6 +27,9 @@ export default async function Acceso({
       </div>
       <section>
         <h2>Acceso del personal</h2>
+        {config()?.project === proyectoProduccion && (
+          <p className="pista">Producción · Consulta privada</p>
+        )}
         {aviso && (
           <p role="alert">
             Sesión local cerrada. No se pudo confirmar el cierre en Appwrite.
