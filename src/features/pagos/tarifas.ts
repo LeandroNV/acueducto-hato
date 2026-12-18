@@ -42,6 +42,7 @@ export type RegistroAnual = {
   anio: number;
   estado: "Pagado" | "Pendiente" | "Sin información" | "No aplica";
   valor?: number;
+  abonoHistorico?: number;
 };
 
 export function proyectarCuotas(
@@ -50,6 +51,7 @@ export function proyectarCuotas(
   primerAnio: number | undefined,
   dia: string,
   valor: number,
+  ultimoAnio?: number,
 ): Registro[] {
   const corte = Number(dia.slice(0, 4));
   const registros = new Map<number, Registro>();
@@ -66,14 +68,29 @@ export function proyectarCuotas(
         valor: r.valor,
       });
     } else if (r.estado === "Pendiente") {
-      registros.set(r.anio, { punto, anio: r.anio, estado: r.estado, valor });
+      if (
+        r.abonoHistorico !== undefined &&
+        (!Number.isSafeInteger(r.abonoHistorico) || r.abonoHistorico < 0)
+      )
+        throw new Error("Abono histórico inválido");
+      registros.set(r.anio, {
+        punto,
+        anio: r.anio,
+        estado: r.estado,
+        valor,
+        ...(r.abonoHistorico ? { abonoHistorico: r.abonoHistorico } : {}),
+      });
     } else {
       registros.set(r.anio, { punto, anio: r.anio, estado: r.estado });
     }
   }
 
   if (primerAnio !== undefined) {
-    for (let anio = primerAnio; anio <= corte; anio++) {
+    for (
+      let anio = primerAnio;
+      anio <= Math.min(corte, ultimoAnio ?? corte);
+      anio++
+    ) {
       if (!registros.has(anio))
         registros.set(anio, { punto, anio, estado: "Pendiente", valor });
     }

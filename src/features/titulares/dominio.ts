@@ -5,7 +5,12 @@ export type Registro = {
   concepto?: string;
   motivoAnulacion?: string;
 } & (
-  | { estado: "Pagado" | "Pendiente"; valor: number; abonado?: number }
+  | {
+      estado: "Pagado" | "Pendiente";
+      valor: number;
+      abonado?: number;
+      abonoHistorico?: number;
+    }
   | { estado: "Sin información" | "No aplica" }
   | { estado: "Anulado"; valor: number }
 );

@@ -16,3 +16,7 @@ next-env.d.ts
 test-results/
 playwright-report/
 private/
+
+# Caché del importador local de Excel
+__pycache__/
+*.pyc

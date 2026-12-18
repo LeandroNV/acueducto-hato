@@ -41,3 +41,19 @@ Aplicar cargos-dev.json en Dev. La tabla de cargos guarda obligaciones creadas e
 Administrador y tesorero crean cargos. Administrador y contador pueden anular un cargo sin abonos activos. Las aplicaciones de otros cargos se escriben en una tabla separada, dentro de la misma transacción del recibo. La cartera distingue cada cargo por su identificador, incluso cuando dos cargos comparten punto y año.
 
 La tabla operaciones_dev agrega una revisión transaccional compartida por creación y anulación de cargos, cobros y reversos. La secuencia histórica de recibos sigue intacta. Detener cualquier versión anterior de la caja antes de habilitar esta versión. No se autoriza introducir datos reales hasta completar la conciliación.
+
+## Preparación del padrón real (solo local)
+
+El importador `scripts/conciliar_padron.py` requiere Python 3.10+ y `openpyxl`. El archivo de reglas privado declara la hoja, los años de origen, corte, tarifa vigente, períodos exigibles por punto, cierres confirmados, abonos parciales, correcciones de nombres y controles agregados. Mantener ese archivo y el paquete conciliado fuera del repositorio. El Excel fuente se abre en modo lectura y sus huellas se conservan en el paquete.
+
+```powershell
+python scripts/conciliar_padron.py --archivo <excel> --reglas <reglas-privadas.json>
+python scripts/conciliar_padron.py --archivo <excel> --reglas <reglas-privadas.json> --salida <paquete-privado.json>
+npx tsx scripts/verificar-conciliacion.ts <paquete-privado.json>
+```
+
+Sin `--salida`, el importador solo devuelve totales. Con salida, rechaza rutas dentro del repositorio y no reemplaza un paquete diferente. Los identificadores de titular, punto y cuota son deterministas. Cada cuota histórica conserva su estado y el importe efectivamente liquidado o abonado. Los pagos históricos por titular y período concilian con sus aplicaciones, sin número de recibo ni fecha de cobro fabricados. Cada punto conserva su primer y, cuando corresponda, último año exigible; ambos son años de obligación, no fechas inventadas de incorporación o retiro. Un punto vigente cuyo primer año es futuro aún no genera deuda.
+
+La proyección del dominio descuenta los abonos históricos de apertura al recalcular las cuotas, los conserva si se anula un recibo posterior y mantiene el importe de las obligaciones cerradas. El verificador TypeScript compara los totales del paquete con la proyección de la app y comprueba sus referencias y aplicaciones históricas.
+
+Antes de cargar el paquete, identificar y preparar el entorno real con tablas privadas, período exigible por punto (incluidos retirados), cuotas históricas y aplicaciones del pago de apertura. Adaptar las lecturas para los puntos retirados y consultas por titular desde servidor. Verificar primero el esquema y la carga con datos ficticios en un entorno aislado y conciliar de nuevo en destino antes de habilitar cobros. La conciliación local no crea recibos ni escribe en Appwrite.

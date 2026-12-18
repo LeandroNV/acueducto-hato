@@ -156,6 +156,7 @@ export function anular(
 function importePendiente(
   tarifa: number,
   pagos: { recibo: Recibo; linea: Linea }[],
+  abonoHistorico = 0,
 ) {
   const ordenados = [...pagos].sort(
     (a, b) =>
@@ -165,7 +166,7 @@ function importePendiente(
   );
   const abonado = ordenados.reduce(
     (total, p) => (p.recibo.reverso ? total : total + p.linea.abono),
-    0,
+    pesos(abonoHistorico),
   );
   const cierreValido = ordenados.some(({ recibo, linea }, indice) => {
     if (recibo.reverso || linea.abono !== linea.valor) return false;
@@ -177,7 +178,7 @@ function importePendiente(
           anterior.recibo.reverso.fecha >= recibo.fecha
             ? total + anterior.linea.abono
             : total,
-        0,
+        abonoHistorico,
       );
     return abonado >= abonosEnElCierre + linea.valor;
   });
@@ -206,6 +207,7 @@ export function aplicar(t: Titular, recibos: Recibo[]): Titular {
       const { abonado, valor } = importePendiente(
         r.valor,
         pagos.get(claveCuota(r)) ?? [],
+        r.abonoHistorico,
       );
       return valor
         ? { ...r, valor, abonado }

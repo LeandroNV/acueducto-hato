@@ -130,3 +130,66 @@ test("solo admin registra una subida futura o vigente, con historial intacto", a
   );
   assert.deepEqual(historial, [anterior]);
 });
+
+test("el abono de apertura se descuenta y sobrevive a la anulación de un recibo nuevo", () => {
+  const base: Titular = {
+    id: "ficticio",
+    nombre: "Prueba",
+    puntos: 1,
+    registros: proyectarCuotas(
+      1,
+      [{ anio: 2025, estado: "Pendiente", abonoHistorico: 40000 }],
+      2025,
+      "2026-12-31",
+      65000,
+      2025,
+    ),
+  };
+  assert.equal(base.registros.length, 1);
+  const saldoInicial = aplicar(base, []);
+  assert.deepEqual(saldoInicial.registros[0], {
+    punto: 1,
+    anio: 2025,
+    estado: "Pendiente",
+    valor: 25000,
+    abonado: 40000,
+    abonoHistorico: 40000,
+  });
+  const recibo = registrar(
+    [],
+    "tesorero",
+    saldoInicial,
+    [{ punto: 1, anio: 2025, valor: 25000, abono: 25000 }],
+    "Efectivo",
+    25000,
+    25000,
+    "Vueltas",
+    new Date("2026-12-17T20:00:00Z"),
+  );
+  const incremento: Titular = {
+    ...base,
+    registros: proyectarCuotas(
+      1,
+      [{ anio: 2025, estado: "Pendiente", abonoHistorico: 40000 }],
+      2025,
+      "2027-01-01",
+      70000,
+      2025,
+    ),
+  };
+  assert.equal(aplicar(incremento, [recibo]).registros[0].estado, "Pagado");
+  const reverso = anular(
+    recibo,
+    "contador",
+    "Error de prueba",
+    new Date("2026-12-17T20:01:00Z"),
+  );
+  assert.deepEqual(aplicar(incremento, [reverso]).registros[0], {
+    punto: 1,
+    anio: 2025,
+    estado: "Pendiente",
+    valor: 30000,
+    abonado: 40000,
+    abonoHistorico: 40000,
+  });
+});
