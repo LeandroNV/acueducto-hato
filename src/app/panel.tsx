@@ -16,7 +16,7 @@ import {
   type Rol,
   type Recibo,
 } from "@/features/pagos/dominio";
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useTransition } from "react";
 import {
   consultarDirectorioProduccion,
   consultarFichaProduccion,
@@ -263,6 +263,9 @@ export default function Panel({
     undefined,
   ]);
   const [consultando, consultar] = useState(false);
+  const [transicion, iniciarTransicion] = useTransition();
+  const debounceBusqueda = useRef(false);
+  const actualizando = consultando || transicion;
   const [errorConsulta, indicarErrorConsulta] = useState("");
   const [cargandoFicha, cargarFicha] = useState<string>();
   const [errorFicha, indicarErrorFicha] = useState("");
@@ -290,6 +293,7 @@ export default function Panel({
     indicarErrorFicha("");
   }
   function prepararConsulta() {
+    debounceBusqueda.current = false;
     cancelarFicha();
     if (produccion) {
       consultar(true);
@@ -298,6 +302,7 @@ export default function Panel({
   }
   function cambiarBusqueda(valor: string) {
     prepararConsulta();
+    debounceBusqueda.current = true;
     filtrar(valor);
     guardarCursores([undefined]);
   }
@@ -338,6 +343,8 @@ export default function Panel({
       return;
     }
     let cancelada = false;
+    const demora = debounceBusqueda.current ? 250 : 0;
+    debounceBusqueda.current = false;
     const espera = setTimeout(async () => {
       try {
         const r = await consultarDirectorioProduccion({
@@ -347,17 +354,20 @@ export default function Panel({
           cursor,
         });
         if (cancelada) return;
-        if (r.ok) actualizarPagina(r.pagina);
-        else indicarErrorConsulta(r.mensaje);
+        iniciarTransicion(() => {
+          if (r.ok) actualizarPagina(r.pagina);
+          else indicarErrorConsulta(r.mensaje);
+          consultar(false);
+        });
       } catch {
-        if (!cancelada)
+        if (!cancelada) {
           indicarErrorConsulta(
             "No se pudo consultar el directorio. Inténtalo de nuevo.",
           );
-      } finally {
-        if (!cancelada) consultar(false);
+          consultar(false);
+        }
       }
-    }, 280);
+    }, demora);
     return () => {
       cancelada = true;
       clearTimeout(espera);
@@ -408,9 +418,7 @@ export default function Panel({
     "Al día": totales.titulares - totales.pendientes,
   };
   const lista: ResumenTitular[] = produccion
-    ? consultando || errorConsulta
-      ? []
-      : (pagina?.titulares ?? [])
+    ? (pagina?.titulares ?? [])
     : datos
         .filter((t) => {
           const debe = pendiente(t.registros) > 0;
@@ -598,7 +606,7 @@ export default function Panel({
                   }
                   role="status"
                 >
-                  {consultando
+                  {actualizando
                     ? "Consultando titulares…"
                     : errorConsulta
                       ? "Consulta no disponible"
@@ -634,7 +642,12 @@ export default function Panel({
                 )}
               </div>
               {lista.length > 0 && (
-                <ul>
+                <ul
+                  aria-busy={actualizando}
+                  className={
+                    actualizando ? "resultados-en-actualizacion" : undefined
+                  }
+                >
                   {lista.map((t) => {
                     const deuda = t.saldo;
                     return (
@@ -642,7 +655,9 @@ export default function Panel({
                         <button
                           className="titular"
                           onClick={() => abrirTitular(t.id)}
-                          disabled={!!cargandoFicha}
+                          disabled={
+                            !!cargandoFicha || actualizando || !!errorConsulta
+                          }
                         >
                           <span className="avatar" aria-hidden>
                             {t.nombre[0] + t.nombre.split(" ").at(-1)?.[0]}
@@ -671,37 +686,37 @@ export default function Panel({
                   })}
                 </ul>
               )}
-              {produccion &&
-                pagina &&
-                !consultando &&
-                !errorConsulta &&
-                pagina.resultados > 0 && (
-                  <div
-                    className="paginacion-directorio"
-                    role="group"
-                    aria-label="Página de titulares"
+              {produccion && pagina && pagina.resultados > 0 && (
+                <div
+                  className="paginacion-directorio"
+                  role="group"
+                  aria-label="Página de titulares"
+                >
+                  <Button
+                    variant="outline"
+                    disabled={
+                      actualizando || !!errorConsulta || cursores.length === 1
+                    }
+                    onClick={() => cambiarPagina(false)}
                   >
-                    <Button
-                      variant="outline"
-                      disabled={cursores.length === 1}
-                      onClick={() => cambiarPagina(false)}
-                    >
-                      Anterior
-                    </Button>
-                    <span>
-                      {pagina.titulares.length
-                        ? `${pagina.desde}–${pagina.desde + pagina.titulares.length - 1} de ${pagina.resultados}`
-                        : "Sin titulares en esta página"}
-                    </span>
-                    <Button
-                      variant="outline"
-                      disabled={!pagina.siguiente}
-                      onClick={() => cambiarPagina(true)}
-                    >
-                      Siguiente
-                    </Button>
-                  </div>
-                )}
+                    Anterior
+                  </Button>
+                  <span>
+                    {pagina.titulares.length
+                      ? `${pagina.desde}–${pagina.desde + pagina.titulares.length - 1} de ${pagina.resultados}`
+                      : "Sin titulares en esta página"}
+                  </span>
+                  <Button
+                    variant="outline"
+                    disabled={
+                      actualizando || !!errorConsulta || !pagina.siguiente
+                    }
+                    onClick={() => cambiarPagina(true)}
+                  >
+                    Siguiente
+                  </Button>
+                </div>
+              )}
             </section>
           </>
         )}

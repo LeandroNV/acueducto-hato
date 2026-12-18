@@ -7,14 +7,34 @@ import { Formulario } from "@/features/acceso/formulario";
 import { Button } from "@/components/ui/button";
 import { redirect } from "next/navigation";
 import Link from "next/link";
-export default async function Acceso({
+import { Suspense } from "react";
+import { connection } from "next/server";
+export { metadatosEntorno as generateMetadata } from "../metadatos";
+export default function Acceso(props: {
+  searchParams: Promise<{ revocacion?: string }>;
+}) {
+  return (
+    <Suspense
+      fallback={
+        <main className="acceso">
+          <h1>Acueducto Hato</h1>
+          <p role="status">Comprobando sesión…</p>
+        </main>
+      }
+    >
+      <ContenidoAcceso {...props} />
+    </Suspense>
+  );
+}
+async function ContenidoAcceso({
   searchParams,
 }: {
   searchParams: Promise<{ revocacion?: string }>;
 }) {
-  const rol = await perfil();
+  await connection();
+  const [rol, params] = await Promise.all([perfil(), searchParams]);
   if (rol && rol !== "denegado") redirect("/");
-  const aviso = (await searchParams).revocacion === "pendiente";
+  const aviso = params.revocacion === "pendiente";
   return (
     <main className="acceso">
       <div className="resumen">

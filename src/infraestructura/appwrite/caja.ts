@@ -1,5 +1,5 @@
 import "server-only";
-import { AppwriteException, Client, TablesDB } from "node-appwrite";
+import { AppwriteException, Client, Query, TablesDB } from "node-appwrite";
 import { asientosDe, type Asiento } from "@/features/pagos/libro";
 import { leerCargos, leerOperaciones } from "./cargos";
 import { matricula, type OtrosCargos } from "@/features/pagos/cargos";
@@ -10,7 +10,8 @@ import { proyectarLibro } from "./proyeccion-libro";
 import { createHash } from "node:crypto";
 import { z } from "zod";
 import { eventoPadron, type EventoPadron } from "@/features/titulares/gestion";
-import { config } from "@/features/acceso/sesion";
+import { config, identidad } from "@/features/acceso/sesion";
+import { cacheLife, cacheTag } from "next/cache";
 import { proyectoDev, proyectoProduccion } from "@/features/acceso/entorno";
 import type { Recibo } from "@/features/pagos/dominio";
 import {
@@ -90,7 +91,7 @@ async function historial({
 
 async function leerLibro(
   { db, databaseId }: ReturnType<typeof almacen>,
-  eventos: Awaited<ReturnType<typeof historial>>,
+  movimientos: Promise<Awaited<ReturnType<typeof historial>>>,
 ) {
   const tablas = await Promise.all(
     [
@@ -105,7 +106,7 @@ async function leerLibro(
     ),
   );
   const datos = Object.fromEntries(tablas);
-  const recibos = proyectarLibro(eventos, datos);
+  const recibos = proyectarLibro(await movimientos, datos);
   const puntosAplicados: PuntosAplicados = {};
   for (const fila of datos.aplicaciones_pago) {
     (puntosAplicados[fila.recibo_id] ??= {})[fila.punto] = fila.punto_id;
@@ -118,33 +119,39 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
   for (let i = 0; i < 4; i++) {
     const operaciones = await leerOperaciones(db, databaseId, produccion);
     try {
-      const movimientos = await historial(lectura);
-      const [{ recibos, puntosAplicados }, cargos, padron] = await Promise.all([
-        leerLibro(lectura, movimientos),
-        leerCargos(db, databaseId, produccion),
-        produccion
-          ? listarFilas(db, databaseId, "eventos_padron", "revision").then(
-              (filas) =>
-                filas.map((f) =>
-                  z
-                    .object({
-                      $id: z.string(),
-                      revision: z.number().int().positive(),
-                      actor_id: z.string(),
-                      huella: z.string().length(64),
-                      evento: z
-                        .string()
-                        .transform((json) =>
-                          eventoPadron.parse(JSON.parse(json)),
-                        ),
-                    })
-                    .parse(f),
-                ),
-            )
-          : Promise.resolve([]),
-      ]);
-      const despues = await leerOperaciones(db, databaseId, produccion);
-      if (operaciones.length !== despues.length) continue;
+      const lecturaMovimientos = historial(lectura);
+      const [movimientos, { recibos, puntosAplicados }, cargos, padron] =
+        await Promise.all([
+          lecturaMovimientos,
+          leerLibro(lectura, lecturaMovimientos),
+          leerCargos(db, databaseId, produccion),
+          produccion
+            ? listarFilas(db, databaseId, "eventos_padron", "revision").then(
+                (filas) =>
+                  filas.map((f) =>
+                    z
+                      .object({
+                        $id: z.string(),
+                        revision: z.number().int().positive(),
+                        actor_id: z.string(),
+                        huella: z.string().length(64),
+                        evento: z
+                          .string()
+                          .transform((json) =>
+                            eventoPadron.parse(JSON.parse(json)),
+                          ),
+                      })
+                      .parse(f),
+                  ),
+              )
+            : Promise.resolve([]),
+        ]);
+      const despues = await ultimaRevision(lectura);
+      if (
+        operaciones.length !== despues.revision ||
+        (operaciones.at(-1)?.$id ?? "") !== despues.$id
+      )
+        continue;
       if (
         produccion &&
         (operaciones.length !== movimientos.length + padron.length ||
@@ -210,9 +217,10 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
         puntosAplicados,
       };
     } catch (e) {
+      const despues = await ultimaRevision(lectura);
       if (
-        (await leerOperaciones(db, databaseId, produccion)).length ===
-        operaciones.length
+        despues.revision === operaciones.length &&
+        despues.$id === (operaciones.at(-1)?.$id ?? "")
       )
         throw e;
     }
@@ -220,9 +228,55 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
   throw new ConflictoCaja("Hay otra operación en curso. Vuelve a consultar.");
 }
 
+async function ultimaRevision(lectura: ReturnType<typeof almacen>) {
+  const { db, databaseId, operacionesId } = lectura;
+  const { rows } = await db.listRows({
+    databaseId,
+    tableId: operacionesId,
+    total: false,
+    ttl: 0,
+    queries: [
+      Query.select(["$id", "revision"]),
+      Query.orderDesc("revision"),
+      Query.limit(1),
+    ],
+  });
+  return rows.length
+    ? z
+        .object({ $id: z.string(), revision: z.number().int().positive() })
+        .parse(rows[0])
+    : { $id: "", revision: 0 };
+}
+
+// Solo se reutiliza una conciliación de la misma revisión; las mutaciones
+// siempre llaman a leerSnapshot directamente.
+async function libroPorRevision(
+  proyecto: string,
+  revision: number,
+  id: string,
+) {
+  "use cache";
+  cacheTag(`libro:${proyecto}`);
+  cacheLife({ stale: 0, revalidate: 30, expire: 60 });
+  if (config()?.project !== proyecto) throw Error("Entorno incorrecto");
+  const snapshot = await leerSnapshot(almacen());
+  const ultima = snapshot.operaciones.at(-1);
+  if ((ultima?.revision ?? 0) !== revision || (ultima?.$id ?? "") !== id)
+    return null;
+  const { recibos, cargos, eventosPadron, puntosAplicados } = snapshot;
+  return { recibos, cargos, eventosPadron, puntosAplicados };
+}
+
 export async function leerCaja() {
-  const { recibos, cargos, eventosPadron, puntosAplicados } =
-    await leerSnapshot(almacen());
+  const actor = await identidad();
+  if (!actor || actor === "denegado") throw Error("Consulta no autorizada");
+  const lectura = almacen();
+  const proyecto = config()!.project;
+  const ultima = await ultimaRevision(lectura);
+  const snapshot =
+    (await libroPorRevision(proyecto, ultima.revision, ultima.$id)) ??
+    (await leerSnapshot(lectura));
+  const { recibos, cargos, eventosPadron, puntosAplicados } = snapshot;
   return {
     recibos: [...recibos].reverse(),
     cargos,

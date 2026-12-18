@@ -8,7 +8,7 @@ import {
   Settings2,
   ChevronDown,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useTransition } from "react";
 import { consultarRecibosProduccion } from "@/features/pagos/acciones-recibos-produccion";
 import type { PaginaRecibos } from "@/features/pagos/recibos-produccion";
 import { Button } from "@/components/ui/button";
@@ -59,15 +59,20 @@ export function Mas({
     undefined,
   ]);
   const [cargando, ocupar] = useState(produccion);
+  const [transicion, iniciarTransicion] = useTransition();
+  const debounceBusqueda = useRef(false);
+  const actualizando = cargando || transicion;
   const [error, indicarError] = useState("");
   const [revision, actualizar] = useState(0);
   const cursor = cursores.at(-1);
   function recargar() {
+    debounceBusqueda.current = false;
     ocupar(true);
     indicarError("");
     actualizar((n) => n + 1);
   }
   function cambiarBusqueda(q: string) {
+    debounceBusqueda.current = true;
     escribir(q);
     guardarCursores([undefined]);
     if (produccion) {
@@ -77,6 +82,7 @@ export function Mas({
   }
   function cambiarEstado(e: typeof estado) {
     if (estado === e) return;
+    debounceBusqueda.current = false;
     filtrar(e);
     guardarCursores([undefined]);
     if (produccion) {
@@ -87,6 +93,8 @@ export function Mas({
   useEffect(() => {
     if (!produccion || seccion !== "Recibos") return;
     let cancelado = false;
+    const espera = debounceBusqueda.current ? 250 : 0;
+    debounceBusqueda.current = false;
     const demora = setTimeout(async () => {
       try {
         const r = await consultarRecibosProduccion({
@@ -95,15 +103,18 @@ export function Mas({
           cursor,
         });
         if (cancelado) return;
-        if (r.ok) cargarPagina(r.pagina);
-        else indicarError(r.mensaje);
+        iniciarTransicion(() => {
+          if (r.ok) cargarPagina(r.pagina);
+          else indicarError(r.mensaje);
+          ocupar(false);
+        });
       } catch {
-        if (!cancelado)
+        if (!cancelado) {
           indicarError("No se pudo consultar el historial. Reintenta.");
-      } finally {
-        if (!cancelado) ocupar(false);
+          ocupar(false);
+        }
       }
-    }, 250);
+    }, espera);
     return () => {
       cancelado = true;
       clearTimeout(demora);
@@ -132,11 +143,7 @@ export function Mas({
     (r) =>
       estado === "Todos" || (estado === "Anulados" ? !!r.reverso : !r.reverso),
   );
-  const visibles = produccion
-    ? cargando || error
-      ? []
-      : (pagina?.recibos ?? [])
-    : visiblesLocales;
+  const visibles = produccion ? (pagina?.recibos ?? []) : visiblesLocales;
   const resultados = produccion ? (pagina?.resultados ?? 0) : visibles.length;
   const total = produccion ? (pagina?.total ?? 0) : recibos.length;
   return (
@@ -204,7 +211,7 @@ export function Mas({
             ))}
           </div>
           <p className="mas-conteo" role="status">
-            {produccion && cargando
+            {produccion && actualizando
               ? "Consultando recibos…"
               : error
                 ? "Consulta no disponible"
@@ -219,20 +226,30 @@ export function Mas({
             </div>
           )}
           {visibles.length ? (
-            <div className="mas-lista-recibos">
+            <div
+              className={
+                "mas-lista-recibos" +
+                (actualizando ? " resultados-en-actualizacion" : "")
+              }
+              aria-busy={actualizando}
+            >
               {visibles.map((r) => (
                 <Comprobante
                   key={r.numero}
                   r={r}
                   persistente={persistente}
-                  rol={produccion && !cajaProduccion ? "consulta" : rol}
+                  rol={
+                    produccion && (!cajaProduccion || actualizando || !!error)
+                      ? "consulta"
+                      : rol
+                  }
                   produccion={produccion}
                   alAnular={produccion ? recargar : undefined}
                   revertir={(motivo) => revertir(r, motivo)}
                 />
               ))}
             </div>
-          ) : !cargando && !error ? (
+          ) : !actualizando && !error ? (
             <div className="mas-vacio">
               <ReceiptText size={28} aria-hidden />
               <h3>{total ? "Sin resultados" : "Aún no hay recibos"}</h3>
@@ -258,42 +275,38 @@ export function Mas({
               )}
             </div>
           ) : null}
-          {produccion &&
-            pagina &&
-            !cargando &&
-            !error &&
-            pagina.resultados > 0 && (
-              <div
-                className="paginacion-directorio"
-                role="group"
-                aria-label="Página de recibos"
+          {produccion && pagina && pagina.resultados > 0 && (
+            <div
+              className="paginacion-directorio"
+              role="group"
+              aria-label="Página de recibos"
+            >
+              <Button
+                variant="outline"
+                disabled={actualizando || !!error || cursores.length === 1}
+                onClick={() => {
+                  ocupar(true);
+                  guardarCursores((c) => c.slice(0, -1));
+                }}
               >
-                <Button
-                  variant="outline"
-                  disabled={cursores.length === 1}
-                  onClick={() => {
-                    ocupar(true);
-                    guardarCursores((c) => c.slice(0, -1));
-                  }}
-                >
-                  Anterior
-                </Button>
-                <span>
-                  {pagina.desde}–{pagina.desde + pagina.recibos.length - 1} de{" "}
-                  {pagina.resultados}
-                </span>
-                <Button
-                  variant="outline"
-                  disabled={!pagina.siguiente}
-                  onClick={() => {
-                    ocupar(true);
-                    guardarCursores((c) => [...c, pagina.siguiente]);
-                  }}
-                >
-                  Siguiente
-                </Button>
-              </div>
-            )}
+                Anterior
+              </Button>
+              <span>
+                {pagina.desde}–{pagina.desde + pagina.recibos.length - 1} de{" "}
+                {pagina.resultados}
+              </span>
+              <Button
+                variant="outline"
+                disabled={actualizando || !!error || !pagina.siguiente}
+                onClick={() => {
+                  ocupar(true);
+                  guardarCursores((c) => [...c, pagina.siguiente]);
+                }}
+              >
+                Siguiente
+              </Button>
+            </div>
+          )}
         </section>
       ) : seccion === "Tarifas" ? (
         !produccion && rol === "admin" && administracionTarifas ? (

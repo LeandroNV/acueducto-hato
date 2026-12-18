@@ -115,11 +115,10 @@ export function Caja({
           destino: opcion,
         });
         if (resultado.ok) {
-          router.refresh();
           alConfirmar();
         } else {
           indicarFallo(resultado.mensaje);
-          router.refresh();
+          if (!produccion) router.refresh();
         }
       } catch {
         indicarFallo("No se pudo confirmar. Reintenta desde este mismo paso.");
@@ -412,12 +411,11 @@ export function Comprobante({
         motivo,
       });
       if (resultado.ok) {
-        router.refresh();
         cambiar(null);
         alAnular?.();
       } else {
         indicarFallo(resultado.mensaje);
-        router.refresh();
+        if (!produccion) router.refresh();
       }
     } catch {
       indicarFallo(

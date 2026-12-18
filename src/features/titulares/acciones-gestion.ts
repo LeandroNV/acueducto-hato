@@ -1,7 +1,6 @@
 "use server";
 
 import { createHash } from "node:crypto";
-import { revalidatePath } from "next/cache";
 import { identidad, config } from "@/features/acceso/sesion";
 import { proyectoProduccion } from "@/features/acceso/entorno";
 import {
@@ -77,7 +76,6 @@ export async function guardarTitular(datos: unknown): Promise<ResultadoCaja> {
         return asientos;
       },
     );
-    revalidatePath("/");
     return { ok: true };
   } catch (e) {
     return {

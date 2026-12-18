@@ -1,4 +1,7 @@
 import Panel from "./panel";
+import { Suspense } from "react";
+import { connection } from "next/server";
+import { Waves } from "lucide-react";
 import { muestra } from "@/features/titulares/demo";
 import { salir } from "@/features/acceso/acciones";
 import { Button } from "@/components/ui/button";
@@ -12,8 +15,58 @@ import {
 } from "@/infraestructura/appwrite/caja";
 import { adjuntarCargos } from "@/features/pagos/cargos";
 import { redirect } from "next/navigation";
-export const dynamic = "force-dynamic";
-export default async function Page() {
+export { metadatosEntorno as generateMetadata } from "./metadatos";
+export default function Page() {
+  return (
+    <Suspense fallback={<CargaInicial />}>
+      <Contenido />
+    </Suspense>
+  );
+}
+
+function CargaInicial() {
+  return (
+    <>
+      <aside aria-hidden="true">
+        <div className="marca">
+          <span className="simbolo">
+            <Waves size={24} />
+          </span>
+          <div>
+            Acueducto Hato<small>Ramo · San Joaquín</small>
+          </div>
+        </div>
+      </aside>
+      <main className="columna-principal" aria-busy="true">
+        <h1>Resumen del acueducto</h1>
+        <div
+          className="resumen resumen-inicio carga-resumen"
+          aria-hidden="true"
+        />
+        <div className="carga-controles" aria-hidden="true">
+          <h2>Titulares</h2>
+          <div className="carga-busqueda" />
+          <div className="carga-filtros">
+            <span />
+            <span />
+            <span />
+          </div>
+        </div>
+        <p role="status" className="resultados-directorio">
+          Cargando el padrón…
+        </p>
+        <div className="carga-lista" aria-hidden="true">
+          {Array.from({ length: 5 }, (_, i) => (
+            <div key={i} />
+          ))}
+        </div>
+      </main>
+    </>
+  );
+}
+
+async function Contenido() {
+  await connection();
   const modo = process.env.HATO_MODO ?? "demo";
   if (modo === "demo") return <Panel datos={muestra} />;
   const rol = await perfil();

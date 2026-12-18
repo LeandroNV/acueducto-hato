@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useState, useTransition } from "react";
 import { Asistente } from "@/components/asistente";
 import type { Titular } from "./dominio";
 import { cop, pendiente } from "./dominio";
@@ -28,6 +28,8 @@ export function AsistentePunto({
   const [resultados, cargarResultados] = useState<ResumenTitular[]>([]);
   const [destino, elegirDestino] = useState<ResumenTitular>();
   const [consultando, consultar] = useState(false);
+  const [transicion, iniciarTransicion] = useTransition();
+  const actualizando = consultando || transicion;
   const [errorBusqueda, indicarErrorBusqueda] = useState("");
   const [intento, asignarIntento] = useState(() => crypto.randomUUID());
   const [guardando, guardar] = useState(false);
@@ -63,16 +65,19 @@ export function AsistentePunto({
           filtro: "Todos",
         });
         if (!vigente) return;
-        if (r.ok)
-          cargarResultados(
-            r.pagina.titulares.filter((t) => t.id !== titular.id),
-          );
-        else indicarErrorBusqueda(r.mensaje);
+        iniciarTransicion(() => {
+          if (r.ok)
+            cargarResultados(
+              r.pagina.titulares.filter((t) => t.id !== titular.id),
+            );
+          else indicarErrorBusqueda(r.mensaje);
+          consultar(false);
+        });
       } catch {
-        if (vigente)
+        if (vigente) {
           indicarErrorBusqueda("No se pudo consultar. Intenta nuevamente.");
-      } finally {
-        if (vigente) consultar(false);
+          consultar(false);
+        }
       }
     }, 250);
     return () => {
@@ -220,7 +225,7 @@ export function AsistentePunto({
               onChange={(e) => {
                 buscar(e.target.value);
                 elegirDestino(undefined);
-                cargarResultados([]);
+                if (e.target.value.trim().length < 2) cargarResultados([]);
                 indicarErrorBusqueda("");
                 consultar(e.target.value.trim().length >= 2);
                 asignarIntento(crypto.randomUUID());
@@ -231,7 +236,7 @@ export function AsistentePunto({
             Titular de destino
             <select
               className="w-full min-w-0 rounded-lg border border-slate-500 p-3 font-normal"
-              disabled={consultando || !resultados.length}
+              disabled={actualizando || !!errorBusqueda || !resultados.length}
               value={destino?.id ?? ""}
               onChange={(e) => {
                 elegirDestino(resultados.find((t) => t.id === e.target.value));
@@ -239,7 +244,7 @@ export function AsistentePunto({
               }}
             >
               <option value="">
-                {consultando ? "Consultando…" : "Selecciona un titular"}
+                {actualizando ? "Consultando…" : "Selecciona un titular"}
               </option>
               {resultados.map((t) => (
                 <option value={t.id} key={t.id}>
@@ -253,7 +258,7 @@ export function AsistentePunto({
               {errorBusqueda}
             </p>
           )}
-          {!consultando &&
+          {!actualizando &&
             busqueda.trim().length >= 2 &&
             !resultados.length &&
             !errorBusqueda && (

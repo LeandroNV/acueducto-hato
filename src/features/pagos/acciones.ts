@@ -83,7 +83,7 @@ export async function confirmarCobro(datos: unknown): Promise<ResultadoCaja> {
         }
       },
     );
-    revalidatePath("/");
+    if (config()?.project !== proyectoProduccion) revalidatePath("/");
     return { ok: true };
   } catch (error) {
     return errorCaja(error);
@@ -116,7 +116,7 @@ export async function confirmarAnulacion(
         };
       },
     );
-    revalidatePath("/");
+    if (config()?.project !== proyectoProduccion) revalidatePath("/");
     return { ok: true };
   } catch (error) {
     return errorCaja(error);

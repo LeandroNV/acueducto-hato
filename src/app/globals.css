@@ -1037,3 +1037,14 @@ body:has(.acceso) {
   margin: -0.4rem 0 1rem;
   font-size: 0.95rem;
 }
+
+/* Carga inicial: ocupa el espacio del resumen y las primeras filas. */
+.carga-resumen { min-height: 10rem; opacity: .72; }
+.carga-lista { border-radius: 1rem; overflow: hidden; border: 1px solid #d4e2dc; }
+.carga-lista > div { height: 4.5rem; background: #fff; border-bottom: 1px solid #d4e2dc; }
+.carga-lista > div:last-child { border-bottom: 0; }
+.resultados-en-actualizacion { opacity: .65; }
+.carga-controles { margin-top: 1rem; }
+.carga-busqueda { height: 3.125rem; border: 1px solid #d4e2dc; border-radius: .75rem; background: #fff; margin-top: .75rem; }
+.carga-filtros { display: flex; gap: .5rem; margin-top: .75rem; }
+.carga-filtros span { width: 6rem; height: 2.75rem; border-radius: .75rem; background: #dce9e3; }

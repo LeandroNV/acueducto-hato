@@ -1,4 +1,5 @@
 import "server-only";
+import { cache } from "react";
 import { Account, Client, Query } from "node-appwrite";
 import { cookies } from "next/headers";
 import { rolAceptado } from "./permisos";
@@ -32,23 +33,23 @@ export function cuenta(secret?: string) {
   else client.setKey(cfg.key);
   return new Account(client);
 }
-export async function identidad() {
+export const identidad = cache(async () => {
   const cfg = config();
   if (!cfg) return null;
   const secret = (await cookies()).get(cfg.cookie)?.value;
   if (!secret) return null;
   try {
     const user = cuenta(secret);
-    const cuentaActual = await user.get();
-    const { memberships } = await user.listMemberships({
-      queries: [Query.equal("teamId", cfg.team)],
-    });
+    const [cuentaActual, { memberships }] = await Promise.all([
+      user.get(),
+      user.listMemberships({ queries: [Query.equal("teamId", cfg.team)] }),
+    ]);
     const rol = rolAceptado(cfg.team, memberships);
     return rol ? { id: cuentaActual.$id, rol } : "denegado";
   } catch {
     return null;
   }
-}
+});
 
 export async function perfil() {
   const actor = await identidad();

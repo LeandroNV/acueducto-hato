@@ -39,9 +39,9 @@ export async function filas<T>(
   esquema: z.ZodType<T>,
   campos: string[],
   filtros: string[] = [],
+  limite = 100,
 ) {
   const resultado: T[] = [];
-  const limite = 100;
   let cursor: string | undefined;
   for (;;) {
     const { rows }: Models.RowList<Models.DefaultRow> =
