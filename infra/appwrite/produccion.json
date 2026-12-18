@@ -1,0 +1,746 @@
+{
+  "database_id": "acueducto",
+  "tables": [
+    {
+      "table_id": "titulares",
+      "name": "Titulares",
+      "columns": [
+        {
+          "key": "nombre",
+          "type": "varchar",
+          "size": 160,
+          "required": true
+        },
+        {
+          "key": "nombre_normalizado",
+          "type": "varchar",
+          "size": 160,
+          "required": true
+        },
+        {
+          "key": "documento",
+          "type": "varchar",
+          "size": 32,
+          "required": false
+        },
+        {
+          "key": "estado",
+          "type": "enum",
+          "elements": ["activo", "retirado", "fusionado"],
+          "required": true
+        }
+      ],
+      "indexes": [
+        {
+          "key": "por_nombre",
+          "type": "key",
+          "attributes": ["nombre_normalizado"]
+        },
+        {
+          "key": "por_documento",
+          "type": "key",
+          "attributes": ["documento"]
+        }
+      ],
+      "permissions": [],
+      "row_security": false,
+      "database_id": "acueducto"
+    },
+    {
+      "table_id": "puntos",
+      "name": "Puntos",
+      "columns": [
+        {
+          "key": "codigo",
+          "type": "varchar",
+          "size": 40,
+          "required": true
+        }
+      ],
+      "indexes": [
+        {
+          "key": "codigo_unico",
+          "type": "unique",
+          "attributes": ["codigo"]
+        }
+      ],
+      "permissions": [],
+      "row_security": false,
+      "database_id": "acueducto"
+    },
+    {
+      "database_id": "acueducto",
+      "table_id": "periodos_punto",
+      "name": "Períodos exigibles por punto",
+      "permissions": [],
+      "row_security": false,
+      "columns": [
+        {
+          "key": "titular_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "primer_anio",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "ultimo_anio",
+          "type": "integer",
+          "required": false
+        }
+      ],
+      "indexes": [
+        {
+          "key": "por_titular",
+          "type": "key",
+          "attributes": ["titular_id"]
+        }
+      ]
+    },
+    {
+      "database_id": "acueducto",
+      "table_id": "cuotas_historicas",
+      "name": "Cuotas de apertura conciliadas",
+      "permissions": [],
+      "row_security": false,
+      "columns": [
+        {
+          "key": "punto_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "anio",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "estado",
+          "type": "enum",
+          "elements": ["Pagado", "Pendiente"],
+          "required": true
+        },
+        {
+          "key": "abono_historico",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "valor_liquidado",
+          "type": "integer",
+          "required": false
+        }
+      ],
+      "indexes": [
+        {
+          "key": "por_punto_anio",
+          "type": "unique",
+          "attributes": ["punto_id", "anio"]
+        }
+      ]
+    },
+    {
+      "database_id": "acueducto",
+      "table_id": "pagos_historicos",
+      "name": "Pagos históricos por titular y anualidad",
+      "permissions": [],
+      "row_security": false,
+      "columns": [
+        {
+          "key": "titular_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "anio_obligacion",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "valor",
+          "type": "integer",
+          "required": true
+        }
+      ],
+      "indexes": [
+        {
+          "key": "por_titular_anio",
+          "type": "unique",
+          "attributes": ["titular_id", "anio_obligacion"]
+        }
+      ]
+    },
+    {
+      "database_id": "acueducto",
+      "table_id": "aplicaciones_historicas",
+      "name": "Aplicaciones de los pagos de apertura",
+      "permissions": [],
+      "row_security": false,
+      "columns": [
+        {
+          "key": "pago_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "cuota_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "valor",
+          "type": "integer",
+          "required": true
+        }
+      ],
+      "indexes": [
+        {
+          "key": "por_pago",
+          "type": "key",
+          "attributes": ["pago_id"]
+        },
+        {
+          "key": "por_cuota",
+          "type": "unique",
+          "attributes": ["cuota_id"]
+        }
+      ]
+    },
+    {
+      "database_id": "acueducto",
+      "table_id": "apertura",
+      "name": "Conciliación inicial verificada",
+      "permissions": [],
+      "row_security": false,
+      "columns": [
+        {
+          "key": "sha256_excel",
+          "type": "varchar",
+          "size": 64,
+          "required": true
+        },
+        {
+          "key": "sha256_reglas",
+          "type": "varchar",
+          "size": 64,
+          "required": true
+        },
+        {
+          "key": "sha256_paquete",
+          "type": "varchar",
+          "size": 64,
+          "required": true
+        },
+        {
+          "key": "corte",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "resumen",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "indexes": []
+    },
+    {
+      "database_id": "acueducto",
+      "permissions": [],
+      "row_security": false,
+      "table_id": "tarifas",
+      "name": "Tarifas de anualidad",
+      "columns": [
+        {
+          "key": "desde",
+          "type": "varchar",
+          "size": 10,
+          "required": true
+        },
+        {
+          "key": "valor",
+          "type": "integer",
+          "required": true
+        }
+      ],
+      "indexes": [
+        {
+          "key": "vigencia_unica",
+          "type": "unique",
+          "attributes": ["desde"]
+        }
+      ]
+    },
+    {
+      "table_id": "recibos",
+      "name": "Recibos contables",
+      "columns": [
+        {
+          "key": "intento_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "titular_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "nombre",
+          "type": "varchar",
+          "size": 160,
+          "required": true
+        },
+        {
+          "key": "metodo",
+          "type": "varchar",
+          "size": 20,
+          "required": true
+        },
+        {
+          "key": "fecha",
+          "type": "datetime",
+          "required": true
+        },
+        {
+          "key": "rol",
+          "type": "varchar",
+          "size": 12,
+          "required": true
+        },
+        {
+          "key": "actor_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "recibido",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "aplicado",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "vueltas",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "credito",
+          "type": "integer",
+          "required": true
+        }
+      ],
+      "indexes": [
+        {
+          "key": "por_titular",
+          "type": "key",
+          "attributes": ["titular_id"]
+        }
+      ],
+      "permissions": [],
+      "row_security": false,
+      "database_id": "acueducto"
+    },
+    {
+      "table_id": "aplicaciones_pago",
+      "name": "Aplicaciones por cuota",
+      "columns": [
+        {
+          "key": "recibo_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "punto_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "orden",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "punto",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "anio",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "valor",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "abono",
+          "type": "integer",
+          "required": true
+        }
+      ],
+      "indexes": [
+        {
+          "key": "por_recibo",
+          "type": "key",
+          "attributes": ["recibo_id"]
+        },
+        {
+          "key": "por_cuota",
+          "type": "key",
+          "attributes": ["punto_id", "anio"]
+        }
+      ],
+      "permissions": [],
+      "row_security": false,
+      "database_id": "acueducto"
+    },
+    {
+      "table_id": "anulaciones",
+      "name": "Anulaciones de recibo",
+      "columns": [
+        {
+          "key": "intento_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "fecha",
+          "type": "datetime",
+          "required": true
+        },
+        {
+          "key": "motivo",
+          "type": "varchar",
+          "size": 500,
+          "required": true
+        },
+        {
+          "key": "rol",
+          "type": "varchar",
+          "size": 12,
+          "required": true
+        },
+        {
+          "key": "actor_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        }
+      ],
+      "indexes": [],
+      "permissions": [],
+      "row_security": false,
+      "database_id": "acueducto"
+    },
+    {
+      "table_id": "movimientos_saldo",
+      "name": "Movimientos de saldo a favor",
+      "columns": [
+        {
+          "key": "intento_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "recibo_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "titular_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "fecha",
+          "type": "datetime",
+          "required": true
+        },
+        {
+          "key": "importe",
+          "type": "integer",
+          "required": true
+        }
+      ],
+      "indexes": [
+        {
+          "key": "por_titular",
+          "type": "key",
+          "attributes": ["titular_id"]
+        },
+        {
+          "key": "por_recibo",
+          "type": "key",
+          "attributes": ["recibo_id"]
+        }
+      ],
+      "permissions": [],
+      "row_security": false,
+      "database_id": "acueducto"
+    },
+    {
+      "table_id": "cargos_adicionales",
+      "name": "Otros cargos y matrícula",
+      "columns": [
+        {
+          "key": "titular_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "punto_id",
+          "type": "varchar",
+          "size": 36,
+          "required": false
+        },
+        {
+          "key": "tipo",
+          "type": "varchar",
+          "size": 16,
+          "required": true
+        },
+        {
+          "key": "concepto",
+          "type": "varchar",
+          "size": 160,
+          "required": true
+        },
+        {
+          "key": "anio",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "valor",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "fecha",
+          "type": "datetime",
+          "required": true
+        },
+        {
+          "key": "actor_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        }
+      ],
+      "indexes": [
+        {
+          "key": "por_titular",
+          "type": "key",
+          "attributes": ["titular_id"]
+        }
+      ],
+      "database_id": "acueducto",
+      "permissions": [],
+      "row_security": false
+    },
+    {
+      "table_id": "cargos_anulados",
+      "name": "Anulaciones de cargos",
+      "columns": [
+        {
+          "key": "intento_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "motivo",
+          "type": "varchar",
+          "size": 500,
+          "required": true
+        },
+        {
+          "key": "fecha",
+          "type": "datetime",
+          "required": true
+        },
+        {
+          "key": "actor_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        }
+      ],
+      "indexes": [],
+      "database_id": "acueducto",
+      "permissions": [],
+      "row_security": false
+    },
+    {
+      "table_id": "aplicaciones_cargo",
+      "name": "Aplicaciones a otros cargos",
+      "columns": [
+        {
+          "key": "recibo_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "cargo_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "concepto",
+          "type": "varchar",
+          "size": 160,
+          "required": true
+        },
+        {
+          "key": "orden",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "punto",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "anio",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "valor",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "abono",
+          "type": "integer",
+          "required": true
+        }
+      ],
+      "indexes": [
+        {
+          "key": "por_recibo",
+          "type": "key",
+          "attributes": ["recibo_id"]
+        },
+        {
+          "key": "por_cargo",
+          "type": "key",
+          "attributes": ["cargo_id"]
+        }
+      ],
+      "database_id": "acueducto",
+      "permissions": [],
+      "row_security": false
+    },
+    {
+      "database_id": "acueducto",
+      "table_id": "operaciones",
+      "name": "Operaciones del libro",
+      "permissions": [],
+      "row_security": false,
+      "columns": [
+        {
+          "key": "revision",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "actor_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "tipo",
+          "type": "varchar",
+          "size": 24,
+          "required": true
+        },
+        {
+          "key": "huella",
+          "type": "varchar",
+          "size": 64,
+          "required": true
+        }
+      ],
+      "indexes": [
+        {
+          "key": "revision_unica",
+          "type": "unique",
+          "attributes": ["revision"]
+        }
+      ]
+    },
+    {
+      "database_id": "acueducto",
+      "table_id": "movimientos_caja",
+      "name": "Movimientos de caja",
+      "permissions": [],
+      "row_security": false,
+      "columns": [
+        {
+          "key": "revision",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "actor_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "huella",
+          "type": "varchar",
+          "size": 64,
+          "required": true
+        },
+        {
+          "key": "tipo",
+          "type": "enum",
+          "elements": ["cobro", "anulacion"],
+          "required": true
+        },
+        {
+          "key": "recibo",
+          "type": "text",
+          "required": true
+        }
+      ],
+      "indexes": [
+        {
+          "key": "revision_unica",
+          "type": "unique",
+          "attributes": ["revision"]
+        }
+      ]
+    }
+  ]
+}
