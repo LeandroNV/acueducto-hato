@@ -20,7 +20,13 @@ export type Titular = {
   credito?: number;
   documento?: string;
   puntos: number;
-  periodosPuntos?: { punto: number; desde: number; hasta?: number }[];
+  periodosPuntos?: {
+    punto: number;
+    desde: number;
+    hasta?: number;
+    id?: string;
+    traspasado?: boolean;
+  }[];
   registros: Registro[];
 };
 export function buscar(texto: string) {

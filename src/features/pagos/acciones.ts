@@ -9,6 +9,7 @@ import {
 import { leerPadronDev } from "@/infraestructura/appwrite/padron";
 import { leerBaseTitularProduccion } from "@/infraestructura/appwrite/padron-produccion";
 import { proyectoProduccion } from "@/features/acceso/entorno";
+import { aplicarProduccion } from "@/features/titulares/proyeccion-puntos";
 import { adjuntarCargos } from "./cargos";
 import { anula, anular, aplicar, cobra, registrar } from "./dominio";
 import {
@@ -44,11 +45,11 @@ export async function confirmarCobro(datos: unknown): Promise<ResultadoCaja> {
       solicitud,
       actor.id,
       "cobro",
-      async (recibos, cargos) => {
+      async (recibos, cargos, puntosAplicados, eventosPadron) => {
         const ahora = new Date();
         const base =
           config()?.project === proyectoProduccion
-            ? await leerBaseTitularProduccion(solicitud.titular)
+            ? await leerBaseTitularProduccion(solicitud.titular, eventosPadron)
             : (await leerPadronDev(ahora)).titulares.find(
                 (t) => t.id === solicitud.titular,
               );
@@ -59,7 +60,9 @@ export async function confirmarCobro(datos: unknown): Promise<ResultadoCaja> {
             recibo: registrar(
               recibos,
               actor.rol,
-              aplicar(adjuntarCargos(base, cargos), recibos),
+              config()?.project === proyectoProduccion
+                ? aplicarProduccion(base, recibos, cargos, puntosAplicados)
+                : aplicar(adjuntarCargos(base, cargos), recibos),
               solicitud.lineas,
               solicitud.metodo,
               solicitud.recibido,

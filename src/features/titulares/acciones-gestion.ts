@@ -11,6 +11,9 @@ import {
 } from "@/infraestructura/appwrite/caja";
 import { leerPadronActual } from "@/infraestructura/appwrite/padron-produccion";
 import { solicitudPadron, proyectarPadron } from "./gestion";
+import { matricula } from "@/features/pagos/cargos";
+import { fechaBogota } from "@/features/pagos/tarifas";
+import type { Asiento } from "@/features/pagos/libro";
 import type { ResultadoCaja } from "@/features/pagos/movimiento";
 
 export async function guardarTitular(datos: unknown): Promise<ResultadoCaja> {
@@ -42,7 +45,7 @@ export async function guardarTitular(datos: unknown): Promise<ResultadoCaja> {
             "No se puede guardar el titular. Comprueba que existe y que su documento no está registrado en otro titular.",
           );
         }
-        return [
+        const asientos: Asiento[] = [
           {
             tableId: "eventos_padron",
             rowId: solicitud.intento,
@@ -56,6 +59,22 @@ export async function guardarTitular(datos: unknown): Promise<ResultadoCaja> {
             },
           },
         ];
+        if (solicitud.tipo === "agregar_punto")
+          asientos.push({
+            tableId: "cargos_adicionales",
+            rowId: solicitud.intento,
+            data: {
+              titular_id: solicitud.titular,
+              punto_id: solicitud.intento,
+              tipo: "matricula",
+              concepto: "Matrícula",
+              anio: Number(fechaBogota(new Date(evento.fecha)).slice(0, 4)),
+              valor: matricula,
+              fecha: evento.fecha,
+              actor_id: actor.id,
+            },
+          });
+        return asientos;
       },
     );
     revalidatePath("/");

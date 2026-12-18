@@ -2,6 +2,7 @@ import "server-only";
 import { Client, Query, TablesDB } from "node-appwrite";
 import { z } from "zod";
 import { config, identidad } from "@/features/acceso/sesion";
+import { aplicarProduccion } from "@/features/titulares/proyeccion-puntos";
 import { aplicar } from "@/features/pagos/dominio";
 import {
   proyectarPadron,
@@ -157,12 +158,8 @@ export async function leerPadronActual(eventos: EventoPadron[]) {
 export async function leerDirectorioProduccion(solicitud: SolicitudDirectorio) {
   const { db, dia, valor, corte, tarifaApertura, resumen } = await contexto();
   // La agregación de los saldos se realiza exclusivamente en el servidor.
-  const [ts, ps, cs, { recibos, eventosPadron }] = await Promise.all([
-    titulares(db),
-    periodos(db),
-    cuotas(db),
-    leerCaja(),
-  ]);
+  const [ts, ps, cs, { recibos, eventosPadron, cargos, puntosAplicados }] =
+    await Promise.all([titulares(db), periodos(db), cuotas(db), leerCaja()]);
   const idsTitulares = new Set(ts.map((t) => t.$id));
   const idsPuntos = new Set(ps.map((p) => p.id));
   if (
@@ -219,16 +216,20 @@ export async function leerDirectorioProduccion(solicitud: SolicitudDirectorio) {
   return paginaDirectorio(
     actual.titulares.map((t) => {
       const propios = actual.periodos.filter((p) => p.titular_id === t.id);
-      return aplicar(
+      return aplicarProduccion(
         baseTitularHistorico(
           t,
           propios,
-          propios.flatMap((p) => porPunto.get(p.id) ?? []),
+          propios
+            .filter((p) => !p.traspasado)
+            .flatMap((p) => porPunto.get(p.id) ?? []),
           dia,
           valor,
           corte,
         ),
         recibos,
+        cargos,
+        puntosAplicados,
       );
     }),
     solicitud,
@@ -249,7 +250,7 @@ export async function leerBaseTitularProduccion(
   const ps = actual.periodos.filter((p) => p.titular_id === titularId);
   const cs = await cuotas(
     db,
-    ps.map((p) => p.id),
+    ps.filter((p) => !p.traspasado).map((p) => p.id),
   );
   // El documento se usa en el buscador del servidor y no se entrega a la ficha.
   return baseTitularHistorico(
@@ -263,16 +264,15 @@ export async function leerBaseTitularProduccion(
 }
 
 export async function leerFichaProduccion(titularId: string) {
-  const { recibos, eventosPadron } = await leerCaja();
+  const { recibos, eventosPadron, cargos, puntosAplicados } = await leerCaja();
   const base = await leerBaseTitularProduccion(titularId, eventosPadron);
-  return aplicar(
-    {
-      id: base.id,
-      nombre: base.nombre,
-      puntos: base.puntos,
-      periodosPuntos: base.periodosPuntos,
-      registros: base.registros,
-    },
-    recibos,
-  );
+  const proyectado = aplicarProduccion(base, recibos, cargos, puntosAplicados);
+  return {
+    id: proyectado.id,
+    nombre: proyectado.nombre,
+    puntos: proyectado.puntos,
+    periodosPuntos: proyectado.periodosPuntos,
+    registros: proyectado.registros,
+    credito: proyectado.credito,
+  };
 }

@@ -28,3 +28,7 @@ Solo el administrador autenticado puede registrar un aumento de anualidad. Cada 
 ## Gestión de titulares
 
 Solo el administrador autenticado puede dar de alta titulares y corregir su identificación. El documento es opcional; si se registra, no debe pertenecer a otro titular. La corrección del nombre conserva el identificador y las obligaciones y recibos previos. Se mantienen los nombres compuestos existentes. Cada cambio se registra con la fecha y el operador.
+
+## Gestión de puntos
+
+Solo el administrador autenticado puede incorporar, retirar o traspasar puntos. La incorporación genera automáticamente una matrícula de $1.000.000 y la primera anualidad el año calendario siguiente. El retiro exige motivo y conserva todas las obligaciones hasta el año del retiro inclusive, incluida la matrícula. El traspaso exige motivo y un titular de destino; se permite con deuda. El nuevo titular asume las obligaciones y abonos del punto, mientras que los recibos conservan su titular original. El saldo a favor personal se conserva con el titular que lo generó. No se cobra una nueva matrícula por un traspaso.

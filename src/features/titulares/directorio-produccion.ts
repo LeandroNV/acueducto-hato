@@ -7,6 +7,8 @@ export type PeriodoPunto = {
   titular_id: string;
   primer_anio: number;
   ultimo_anio: number | null;
+  orden?: number;
+  traspasado?: boolean;
 };
 export type CuotaHistorica = {
   punto_id: string;
@@ -52,7 +54,9 @@ export function baseTitularHistorico(
   corteApertura: number,
 ): Titular & { idsPuntos: string[] } {
   const propios = [...periodos].sort((a, b) =>
-    a.id.localeCompare(b.id, "es", { numeric: true }),
+    a.orden !== undefined && b.orden !== undefined
+      ? a.orden - b.orden
+      : a.id.localeCompare(b.id, "es", { numeric: true }),
   );
   if (propios.some((p) => p.titular_id !== titular.id))
     throw Error("Período ajeno al titular");
@@ -60,7 +64,8 @@ export function baseTitularHistorico(
   if (ids.size !== propios.length || cuotas.some((c) => !ids.has(c.punto_id)))
     throw Error("Cuota o punto sin relación válida");
   const registros = propios.flatMap((p, indice) => {
-    if (p.ultimo_anio !== null && p.ultimo_anio < p.primer_anio)
+    if (p.traspasado) return [];
+    if (p.ultimo_anio !== null && p.ultimo_anio < p.primer_anio - 1)
       throw Error("Período de punto inválido");
     const historico: RegistroAnual[] = cuotas
       .filter((c) => c.punto_id === p.id)
@@ -105,10 +110,13 @@ export function baseTitularHistorico(
   });
   return {
     ...titular,
-    puntos: propios.filter((p) => p.ultimo_anio === null).length,
+    puntos: propios.filter((p) => p.ultimo_anio === null && !p.traspasado)
+      .length,
     idsPuntos: propios.map((p) => p.id),
     periodosPuntos: propios.map((p, indice) => ({
       punto: indice + 1,
+      id: p.id,
+      ...(p.traspasado ? { traspasado: true } : {}),
       desde: p.primer_anio,
       hasta: p.ultimo_anio ?? undefined,
     })),

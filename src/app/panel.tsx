@@ -3,6 +3,7 @@ import { Asistente } from "@/components/asistente";
 import { Paisaje } from "@/components/paisaje";
 import { Mas } from "./mas";
 
+import { AsistentePunto } from "@/features/titulares/asistente-punto";
 import { AsistenteTitular } from "@/features/titulares/asistente-titular";
 import { AsistenteCargo } from "@/features/pagos/asistente-cargo";
 import type { TarifaRegistrada } from "@/features/pagos/administracion-tarifas";
@@ -63,24 +64,27 @@ function Puntos({
       punto: i + 1,
       desde: undefined,
       hasta: undefined,
+      traspasado: false,
     }));
   const propios = [
     ...periodos,
     ...(titular.registros.some((r) => r.punto === 0)
-      ? [{ punto: 0, desde: undefined, hasta: undefined }]
+      ? [{ punto: 0, desde: undefined, hasta: undefined, traspasado: false }]
       : []),
   ];
   return (
     <div className="puntos">
-      {propios.map(({ punto, desde, hasta }) => (
+      {propios.map(({ punto, desde, hasta, traspasado }) => (
         <section className="punto" key={punto}>
           <h2>
             {punto ? "Punto " + punto : "Cargos del titular"}{" "}
+            {traspasado && <small>Traspasado</small>}
             {hasta !== undefined && (
               <small>Retirado · último período {hasta}</small>
             )}
           </h2>
           {desde !== undefined &&
+            !traspasado &&
             !titular.registros.some((r) => r.punto === punto) && (
               <p className="pista">Primera anualidad exigible: {desde}</p>
             )}
@@ -136,10 +140,12 @@ function Detalle({
   nuevoCargo,
   anularCargo,
   editarTitular,
+  gestionarPuntos,
 }: {
   titular: Titular;
   nuevoCargo?: () => void;
   editarTitular?: () => void;
+  gestionarPuntos?: () => void;
   anularCargo?: (r: Registro) => void;
   cerrar: () => void;
   iniciarCobro?: () => void;
@@ -203,6 +209,15 @@ function Detalle({
               Editar titular
             </Button>
           )}
+          {gestionarPuntos && (
+            <Button
+              variant="outline"
+              className="mt-2 w-full"
+              onClick={gestionarPuntos}
+            >
+              Gestionar puntos
+            </Button>
+          )}
           {nuevoCargo && (
             <Button
               variant="outline"
@@ -258,6 +273,7 @@ export default function Panel({
   const [filtro, seleccionarFiltro] = useState<Filtro>("Todos");
   const [detalle, mostrarDetalle] = useState<Titular>();
   const [editorTitular, editarTitular] = useState<{ titular?: Titular }>();
+  const [editorPunto, editarPunto] = useState<Titular>();
   const gestionarPadron = !!produccion && cajaProduccion && rol === "admin";
   const [editorCargo, editarCargo] = useState<{
     titular: Titular;
@@ -693,6 +709,14 @@ export default function Panel({
       {detalle && (
         <Detalle
           titular={detalle}
+          gestionarPuntos={
+            gestionarPadron
+              ? () => {
+                  editarPunto(detalle);
+                  mostrarDetalle(undefined);
+                }
+              : undefined
+          }
           editarTitular={
             gestionarPadron
               ? () => {
@@ -727,6 +751,18 @@ export default function Panel({
                 }
               : undefined
           }
+        />
+      )}
+      {editorPunto && (
+        <AsistentePunto
+          titular={editorPunto}
+          cerrar={() => editarPunto(undefined)}
+          confirmado={() => {
+            editarPunto(undefined);
+            prepararConsulta();
+            guardarCursores([undefined]);
+            reintentar((n) => n + 1);
+          }}
         />
       )}
       {editorTitular && (

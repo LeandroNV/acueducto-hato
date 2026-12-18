@@ -2,7 +2,9 @@ import "server-only";
 import { AppwriteException, Client, TablesDB } from "node-appwrite";
 import { asientosDe, type Asiento } from "@/features/pagos/libro";
 import { leerCargos, leerOperaciones } from "./cargos";
-import type { OtrosCargos } from "@/features/pagos/cargos";
+import { matricula, type OtrosCargos } from "@/features/pagos/cargos";
+import { fechaBogota } from "@/features/pagos/tarifas";
+import type { PuntosAplicados } from "@/features/titulares/proyeccion-puntos";
 import { guardarAsientos, listarFilas } from "./libro-remoto";
 import { proyectarLibro } from "./proyeccion-libro";
 import { createHash } from "node:crypto";
@@ -102,7 +104,13 @@ async function leerLibro(
         [tableId, await listarFilas(db, databaseId, tableId)] as const,
     ),
   );
-  return proyectarLibro(eventos, Object.fromEntries(tablas));
+  const datos = Object.fromEntries(tablas);
+  const recibos = proyectarLibro(eventos, datos);
+  const puntosAplicados: PuntosAplicados = {};
+  for (const fila of datos.aplicaciones_pago) {
+    (puntosAplicados[fila.recibo_id] ??= {})[fila.punto] = fila.punto_id;
+  }
+  return { recibos, puntosAplicados };
 }
 
 async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
@@ -111,7 +119,7 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
     const operaciones = await leerOperaciones(db, databaseId, produccion);
     try {
       const movimientos = await historial(lectura);
-      const [recibos, cargos, padron] = await Promise.all([
+      const [{ recibos, puntosAplicados }, cargos, padron] = await Promise.all([
         leerLibro(lectura, movimientos),
         leerCargos(db, databaseId, produccion),
         produccion
@@ -171,8 +179,26 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
               o.huella !== m.huella
             );
           }) ||
-          cargos.cargos.length ||
-          cargos.anulados.length)
+          cargos.anulados.length ||
+          cargos.cargos.length !==
+            padron.filter((p) => p.evento.solicitud.tipo === "agregar_punto")
+              .length ||
+          padron.some((p) => {
+            const { solicitud, fecha } = p.evento;
+            if (solicitud.tipo !== "agregar_punto") return false;
+            const c = cargos.cargos.find((c) => c.$id === solicitud.intento);
+            return (
+              !c ||
+              c.titular_id !== solicitud.titular ||
+              c.punto_id !== solicitud.intento ||
+              c.tipo !== "matricula" ||
+              c.concepto !== "Matrícula" ||
+              c.valor !== matricula ||
+              c.actor_id !== p.actor_id ||
+              Date.parse(c.fecha) !== Date.parse(fecha) ||
+              c.anio !== Number(fechaBogota(new Date(fecha)).slice(0, 4))
+            );
+          }))
       )
         throw Error("El libro operativo no concilia con su auditoría");
       return {
@@ -181,6 +207,7 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
         recibos,
         cargos,
         eventosPadron: padron.map((p) => p.evento),
+        puntosAplicados,
       };
     } catch (e) {
       if (
@@ -194,8 +221,14 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
 }
 
 export async function leerCaja() {
-  const { recibos, cargos, eventosPadron } = await leerSnapshot(almacen());
-  return { recibos: [...recibos].reverse(), cargos, eventosPadron };
+  const { recibos, cargos, eventosPadron, puntosAplicados } =
+    await leerSnapshot(almacen());
+  return {
+    recibos: [...recibos].reverse(),
+    cargos,
+    eventosPadron,
+    puntosAplicados,
+  };
 }
 export class ConflictoCaja extends Error {}
 
@@ -205,6 +238,7 @@ export type SnapshotCaja = {
   revisionRecibos: number;
   revision: number;
   eventosPadron: EventoPadron[];
+  puntosAplicados: PuntosAplicados;
 };
 
 export async function ejecutarCaja(
@@ -235,8 +269,14 @@ export async function ejecutarCaja(
     });
   for (let intento = 0; intento < 4; intento++) {
     // Leer la revisión antes de los saldos. Cualquier operación concurrente compite por esta revisión.
-    const { operaciones, movimientos, recibos, cargos, eventosPadron } =
-      await leerSnapshot(lectura);
+    const {
+      operaciones,
+      movimientos,
+      recibos,
+      cargos,
+      eventosPadron,
+      puntosAplicados,
+    } = await leerSnapshot(lectura);
     const anterior =
       operaciones.find((o) => o.$id === solicitud.intento) ??
       movimientos.find((o) => o.$id === solicitud.intento);
@@ -253,6 +293,7 @@ export async function ejecutarCaja(
       revisionRecibos: movimientos.length,
       revision: operaciones.length,
       eventosPadron,
+      puntosAplicados,
     });
     try {
       await guardarAsientos(escritura.db, escritura.databaseId, [
@@ -285,14 +326,27 @@ export async function guardarMovimiento(
   calcular: (
     recibos: Recibo[],
     cargos: OtrosCargos,
+    puntosAplicados: PuntosAplicados,
+    eventosPadron: EventoPadron[],
   ) => Promise<{ recibo: Recibo; puntos: string[] }>,
 ) {
   return ejecutarCaja(
     solicitud,
     actor,
     tipo,
-    async ({ recibos, cargos, revisionRecibos }) => {
-      const { recibo, puntos } = await calcular(recibos, cargos);
+    async ({
+      recibos,
+      cargos,
+      revisionRecibos,
+      puntosAplicados,
+      eventosPadron,
+    }) => {
+      const { recibo, puntos } = await calcular(
+        recibos,
+        cargos,
+        puntosAplicados,
+        eventosPadron,
+      );
       return [
         {
           tableId: almacen().tableId,
