@@ -42,3 +42,7 @@ La entrada principal diferencia los proyectos de Dev y producción. El directori
 ### Libro operativo de producción
 
 Las acciones de cobro y anulación utilizan el proyecto y las tablas correspondientes al entorno autenticado. Producción utiliza `operaciones`, `movimientos_caja` y las tablas normalizadas del libro, y requiere habilitación de caja en el servidor y clave de escritura. Cada lectura compara la revisión de operaciones antes y después de reconstruir el libro; si hay una escritura concurrente se vuelve a leer. La proyección coteja cada asiento con su auditoría, incluida la ausencia de filas adicionales, y valida los importes del recibo. El directorio y las fichas agregan los recibos activos a la apertura previamente conciliada; el navegador recibe solo resultados paginados. Los demás cargos y tarifas de producción aún no se escriben desde la app.
+
+### Gestión del padrón
+
+Las altas y correcciones de identidad se registran como eventos inmutables en `eventos_padron` y en `operaciones` dentro de la misma transacción. Se reconstruye el directorio desde la apertura y los eventos ordenados por revisión. Cada operación conserva actor, fecha e intento idempotente. La tabla es privada y la escritura requiere administrador autenticado en producción con la caja operativa habilitada. La modificación del nombre conserva la identidad estable y el nombre original de cada recibo. Las comprobaciones de la apertura se realizan sobre sus filas originales.

@@ -7,6 +7,7 @@ import { guardarAsientos, listarFilas } from "./libro-remoto";
 import { proyectarLibro } from "./proyeccion-libro";
 import { createHash } from "node:crypto";
 import { z } from "zod";
+import { eventoPadron, type EventoPadron } from "@/features/titulares/gestion";
 import { config } from "@/features/acceso/sesion";
 import { proyectoDev, proyectoProduccion } from "@/features/acceso/entorno";
 import type { Recibo } from "@/features/pagos/dominio";
@@ -110,17 +111,58 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
     const operaciones = await leerOperaciones(db, databaseId, produccion);
     try {
       const movimientos = await historial(lectura);
-      const [recibos, cargos] = await Promise.all([
+      const [recibos, cargos, padron] = await Promise.all([
         leerLibro(lectura, movimientos),
         leerCargos(db, databaseId, produccion),
+        produccion
+          ? listarFilas(db, databaseId, "eventos_padron", "revision").then(
+              (filas) =>
+                filas.map((f) =>
+                  z
+                    .object({
+                      $id: z.string(),
+                      revision: z.number().int().positive(),
+                      actor_id: z.string(),
+                      huella: z.string().length(64),
+                      evento: z
+                        .string()
+                        .transform((json) =>
+                          eventoPadron.parse(JSON.parse(json)),
+                        ),
+                    })
+                    .parse(f),
+                ),
+            )
+          : Promise.resolve([]),
       ]);
       const despues = await leerOperaciones(db, databaseId, produccion);
       if (operaciones.length !== despues.length) continue;
       if (
         produccion &&
-        (operaciones.length !== movimientos.length ||
-          operaciones.some((o, i) => {
-            const m = movimientos[i];
+        (operaciones.length !== movimientos.length + padron.length ||
+          operaciones
+            .filter((o) => o.tipo !== "padron")
+            .some((o, i) => o.$id !== movimientos[i]?.$id) ||
+          operaciones.some((o) => {
+            if (o.tipo === "padron") {
+              const e = padron.find((p) => p.$id === o.$id);
+              return (
+                !e ||
+                e.revision !== o.revision ||
+                e.actor_id !== o.actor_id ||
+                e.huella !== o.huella ||
+                e.evento.solicitud.intento !== o.$id ||
+                createHash("sha256")
+                  .update(
+                    JSON.stringify({
+                      tipo: "padron",
+                      solicitud: e.evento.solicitud,
+                    }),
+                  )
+                  .digest("hex") !== o.huella
+              );
+            }
+            const m = movimientos.find((m) => m.$id === o.$id);
             return (
               !m ||
               o.$id !== m.$id ||
@@ -133,7 +175,13 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
           cargos.anulados.length)
       )
         throw Error("El libro operativo no concilia con su auditoría");
-      return { operaciones, movimientos, recibos, cargos };
+      return {
+        operaciones,
+        movimientos,
+        recibos,
+        cargos,
+        eventosPadron: padron.map((p) => p.evento),
+      };
     } catch (e) {
       if (
         (await leerOperaciones(db, databaseId, produccion)).length ===
@@ -146,8 +194,8 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
 }
 
 export async function leerCaja() {
-  const { recibos, cargos } = await leerSnapshot(almacen());
-  return { recibos: [...recibos].reverse(), cargos };
+  const { recibos, cargos, eventosPadron } = await leerSnapshot(almacen());
+  return { recibos: [...recibos].reverse(), cargos, eventosPadron };
 }
 export class ConflictoCaja extends Error {}
 
@@ -155,6 +203,8 @@ export type SnapshotCaja = {
   recibos: Recibo[];
   cargos: OtrosCargos;
   revisionRecibos: number;
+  revision: number;
+  eventosPadron: EventoPadron[];
 };
 
 export async function ejecutarCaja(
@@ -168,7 +218,12 @@ export async function ejecutarCaja(
     .digest("hex");
   const escritura = almacen(true);
   const lectura = almacen();
-  if (escritura.produccion && tipo !== "cobro" && tipo !== "anulacion")
+  if (
+    escritura.produccion &&
+    tipo !== "cobro" &&
+    tipo !== "anulacion" &&
+    tipo !== "padron"
+  )
     throw new ConflictoCaja(
       "Esta operación todavía no está habilitada en producción.",
     );
@@ -180,7 +235,7 @@ export async function ejecutarCaja(
     });
   for (let intento = 0; intento < 4; intento++) {
     // Leer la revisión antes de los saldos. Cualquier operación concurrente compite por esta revisión.
-    const { operaciones, movimientos, recibos, cargos } =
+    const { operaciones, movimientos, recibos, cargos, eventosPadron } =
       await leerSnapshot(lectura);
     const anterior =
       operaciones.find((o) => o.$id === solicitud.intento) ??
@@ -196,6 +251,8 @@ export async function ejecutarCaja(
       recibos,
       cargos,
       revisionRecibos: movimientos.length,
+      revision: operaciones.length,
+      eventosPadron,
     });
     try {
       await guardarAsientos(escritura.db, escritura.databaseId, [

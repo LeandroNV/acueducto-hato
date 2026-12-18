@@ -741,6 +741,26 @@
           "attributes": ["revision"]
         }
       ]
+    },
+    {
+      "database_id": "acueducto",
+      "table_id": "eventos_padron",
+      "name": "Historial del padr�n",
+      "permissions": [],
+      "row_security": false,
+      "columns": [
+        { "key": "revision", "type": "integer", "required": true },
+        { "key": "actor_id", "type": "varchar", "size": 36, "required": true },
+        { "key": "huella", "type": "varchar", "size": 64, "required": true },
+        { "key": "evento", "type": "text", "required": true }
+      ],
+      "indexes": [
+        {
+          "key": "revision_unica",
+          "type": "unique",
+          "attributes": ["revision"]
+        }
+      ]
     }
   ]
 }

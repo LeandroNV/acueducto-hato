@@ -3,6 +3,10 @@ import { Client, Query, TablesDB } from "node-appwrite";
 import { z } from "zod";
 import { config, identidad } from "@/features/acceso/sesion";
 import { aplicar } from "@/features/pagos/dominio";
+import {
+  proyectarPadron,
+  type EventoPadron,
+} from "@/features/titulares/gestion";
 import { leerCaja } from "./caja";
 import { fechaBogota, tarifaAlDia } from "@/features/pagos/tarifas";
 import {
@@ -136,10 +140,24 @@ async function cuotas(db: TablesDB, puntos?: string[]) {
   }));
 }
 
+export async function leerPadronActual(eventos: EventoPadron[]) {
+  const { db } = await contexto();
+  const [ts, ps] = await Promise.all([titulares(db), periodos(db)]);
+  return proyectarPadron(
+    ts.map((t) => ({
+      id: t.$id,
+      nombre: t.nombre,
+      documento: t.documento ?? undefined,
+    })),
+    ps,
+    eventos,
+  );
+}
+
 export async function leerDirectorioProduccion(solicitud: SolicitudDirectorio) {
   const { db, dia, valor, corte, tarifaApertura, resumen } = await contexto();
   // La agregación de los saldos se realiza exclusivamente en el servidor.
-  const [ts, ps, cs, { recibos }] = await Promise.all([
+  const [ts, ps, cs, { recibos, eventosPadron }] = await Promise.all([
     titulares(db),
     periodos(db),
     cuotas(db),
@@ -186,30 +204,56 @@ export async function leerDirectorioProduccion(solicitud: SolicitudDirectorio) {
     comprobacion.pendientes !== resumen.titulares_con_saldo
   )
     throw Error("Los saldos de apertura no concilian");
-  if (recibos.some((r) => !idsTitulares.has(r.id)))
+  const actual = proyectarPadron(
+    ts.map((t) => ({
+      id: t.$id,
+      nombre: t.nombre,
+      documento: t.documento ?? undefined,
+    })),
+    ps,
+    eventosPadron,
+  );
+  const actuales = new Set(actual.titulares.map((t) => t.id));
+  if (recibos.some((r) => !actuales.has(r.id)))
     throw Error("Recibo sin titular del padrón");
   return paginaDirectorio(
-    proyectar(dia, valor).map((t) => aplicar(t, recibos)),
+    actual.titulares.map((t) => {
+      const propios = actual.periodos.filter((p) => p.titular_id === t.id);
+      return aplicar(
+        baseTitularHistorico(
+          t,
+          propios,
+          propios.flatMap((p) => porPunto.get(p.id) ?? []),
+          dia,
+          valor,
+          corte,
+        ),
+        recibos,
+      );
+    }),
     solicitud,
     valor,
   );
 }
 
-export async function leerBaseTitularProduccion(titularId: string) {
+export async function leerBaseTitularProduccion(
+  titularId: string,
+  eventos?: EventoPadron[],
+) {
   const { db, dia, valor, corte } = await contexto();
-  const [ts, ps] = await Promise.all([
-    titulares(db, titularId),
-    periodos(db, titularId),
-  ]);
-  const t = ts[0];
-  if (!t || ts.length !== 1) throw Error("Titular no disponible");
+  const actual = await leerPadronActual(
+    eventos ?? (await leerCaja()).eventosPadron,
+  );
+  const t = actual.titulares.find((t) => t.id === titularId);
+  if (!t) throw Error("Titular no disponible");
+  const ps = actual.periodos.filter((p) => p.titular_id === titularId);
   const cs = await cuotas(
     db,
     ps.map((p) => p.id),
   );
   // El documento se usa en el buscador del servidor y no se entrega a la ficha.
   return baseTitularHistorico(
-    { id: t.$id, nombre: t.nombre },
+    { id: t.id, nombre: t.nombre },
     ps,
     cs,
     dia,
@@ -219,10 +263,8 @@ export async function leerBaseTitularProduccion(titularId: string) {
 }
 
 export async function leerFichaProduccion(titularId: string) {
-  const [base, { recibos }] = await Promise.all([
-    leerBaseTitularProduccion(titularId),
-    leerCaja(),
-  ]);
+  const { recibos, eventosPadron } = await leerCaja();
+  const base = await leerBaseTitularProduccion(titularId, eventosPadron);
   return aplicar(
     {
       id: base.id,

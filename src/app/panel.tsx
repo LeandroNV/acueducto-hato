@@ -3,6 +3,7 @@ import { Asistente } from "@/components/asistente";
 import { Paisaje } from "@/components/paisaje";
 import { Mas } from "./mas";
 
+import { AsistenteTitular } from "@/features/titulares/asistente-titular";
 import { AsistenteCargo } from "@/features/pagos/asistente-cargo";
 import type { TarifaRegistrada } from "@/features/pagos/administracion-tarifas";
 import { Caja } from "@/features/pagos/caja";
@@ -134,9 +135,11 @@ function Detalle({
   persistente,
   nuevoCargo,
   anularCargo,
+  editarTitular,
 }: {
   titular: Titular;
   nuevoCargo?: () => void;
+  editarTitular?: () => void;
   anularCargo?: (r: Registro) => void;
   cerrar: () => void;
   iniciarCobro?: () => void;
@@ -191,6 +194,15 @@ function Detalle({
               Saldo a favor <b>{cop(titular.credito ?? 0)}</b>
             </p>
           </div>
+          {editarTitular && (
+            <Button
+              variant="outline"
+              className="mt-4 w-full"
+              onClick={editarTitular}
+            >
+              Editar titular
+            </Button>
+          )}
           {nuevoCargo && (
             <Button
               variant="outline"
@@ -245,6 +257,8 @@ export default function Panel({
   const [vista, cambiar] = useState<Vista>("Inicio");
   const [filtro, seleccionarFiltro] = useState<Filtro>("Todos");
   const [detalle, mostrarDetalle] = useState<Titular>();
+  const [editorTitular, editarTitular] = useState<{ titular?: Titular }>();
+  const gestionarPadron = !!produccion && cajaProduccion && rol === "admin";
   const [editorCargo, editarCargo] = useState<{
     titular: Titular;
     actual?: Registro;
@@ -520,6 +534,14 @@ export default function Panel({
                   </h2>
                   {permiteFiltros && <span>{totales.puntos} puntos</span>}
                 </div>
+                {vista === "Titulares" && gestionarPadron && (
+                  <Button
+                    className="mb-3 w-full"
+                    onClick={() => editarTitular({})}
+                  >
+                    Nuevo titular
+                  </Button>
+                )}
                 <label htmlFor="busqueda" className="sr-only">
                   Buscar titular por nombre o cédula
                 </label>
@@ -671,6 +693,14 @@ export default function Panel({
       {detalle && (
         <Detalle
           titular={detalle}
+          editarTitular={
+            gestionarPadron
+              ? () => {
+                  editarTitular({ titular: detalle });
+                  mostrarDetalle(undefined);
+                }
+              : undefined
+          }
           nuevoCargo={
             persistente && !produccion && puedeCobrar
               ? () => {
@@ -697,6 +727,18 @@ export default function Panel({
                 }
               : undefined
           }
+        />
+      )}
+      {editorTitular && (
+        <AsistenteTitular
+          titular={editorTitular.titular}
+          cerrar={() => editarTitular(undefined)}
+          confirmado={() => {
+            editarTitular(undefined);
+            prepararConsulta();
+            guardarCursores([undefined]);
+            reintentar((n) => n + 1);
+          }}
         />
       )}
       {editorCargo && (
