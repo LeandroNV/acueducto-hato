@@ -17,3 +17,32 @@ test("las sesiones de producción y Dev usan cookies independientes", async () =
   assert.equal(cookieProyecto(proyectoProduccion), "__Host-hato-produccion");
   assert.equal(cookieProyecto("desconocido"), null);
 });
+
+test("la autenticación de producción traduce solo nombres de usuario válidos", async () => {
+  const { correoTecnico } = await import("../src/features/acceso/usuario");
+  assert.equal(
+    correoTecnico(" Administrador "),
+    "administrador@acueducto-hato.example.com",
+  );
+  assert.equal(
+    correoTecnico("tesorero"),
+    "tesorero@acueducto-hato.example.com",
+  );
+  assert.equal(
+    correoTecnico("contador"),
+    "contador@acueducto-hato.example.com",
+  );
+  assert.equal(
+    correoTecnico("consulta"),
+    "consulta@acueducto-hato.example.com",
+  );
+  for (const valor of [
+    "admin@example.com",
+    "../admin",
+    "",
+    "a",
+    "admin usuario",
+    null,
+  ])
+    assert.equal(correoTecnico(valor), null);
+});

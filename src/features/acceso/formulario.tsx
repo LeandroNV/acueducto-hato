@@ -2,19 +2,22 @@
 import { useActionState, useState } from "react";
 import { entrar } from "./acciones";
 import { Button } from "@/components/ui/button";
-export function Formulario() {
+export function Formulario({ porUsuario = false }: { porUsuario?: boolean }) {
   const [mensaje, accion, pendiente] = useActionState(entrar, "");
-  const [correo, cambiar] = useState("");
+  const [identificador, cambiar] = useState("");
   return (
     <form className="caja" action={accion}>
       <label>
-        Correo electrónico
+        {porUsuario ? "Nombre de usuario" : "Correo electrónico"}
         <input
           required
-          name="email"
-          type="email"
+          name={porUsuario ? "usuario" : "email"}
+          type={porUsuario ? "text" : "email"}
           autoComplete="username"
-          value={correo}
+          autoCapitalize="none"
+          spellCheck={false}
+          maxLength={porUsuario ? 32 : 254}
+          value={identificador}
           onChange={(e) => cambiar(e.target.value)}
         />
       </label>

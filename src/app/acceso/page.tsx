@@ -44,7 +44,7 @@ export default async function Acceso({
             <Button type="submit">Cerrar sesión</Button>
           </form>
         ) : config() ? (
-          <Formulario />
+          <Formulario porUsuario={config()?.project === proyectoProduccion} />
         ) : (
           <>
             <p>El acceso del personal está pendiente de configuración.</p>

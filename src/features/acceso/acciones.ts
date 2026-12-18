@@ -3,13 +3,22 @@ import { cookies } from "next/headers";
 import { redirect } from "next/navigation";
 import { z } from "zod";
 import { config, cuenta } from "./sesion";
+import { proyectoProduccion } from "./entorno";
+import { correoTecnico } from "./usuario";
 export async function entrar(_: string, datos: FormData) {
   const cfg = config();
   if (!cfg) return "El acceso todavía no está configurado.";
+  const produccion = cfg.project === proyectoProduccion;
+  const email = produccion
+    ? correoTecnico(datos.get("usuario"))
+    : datos.get("email");
   const entrada = z
     .object({ email: z.email().max(254), password: z.string().min(1).max(256) })
-    .safeParse({ email: datos.get("email"), password: datos.get("password") });
-  if (!entrada.success) return "Revisa el correo y escribe tu contraseña.";
+    .safeParse({ email, password: datos.get("password") });
+  if (!entrada.success)
+    return produccion
+      ? "Revisa el nombre de usuario y escribe tu contraseña."
+      : "Revisa el correo y escribe tu contraseña.";
   try {
     const session = await cuenta().createEmailPasswordSession(entrada.data);
     if (!session.secret) return "No se pudo abrir la sesión.";
