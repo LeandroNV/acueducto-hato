@@ -4,6 +4,8 @@ import { Paisaje } from "@/components/paisaje";
 import { salir } from "@/features/acceso/acciones";
 
 import { AsistenteCargo } from "@/features/pagos/asistente-cargo";
+import { AdministracionTarifas } from "@/features/pagos/administracion-tarifas-ui";
+import type { TarifaRegistrada } from "@/features/pagos/administracion-tarifas";
 import { Caja, Comprobante } from "@/features/pagos/caja";
 import {
   anular,
@@ -182,11 +184,13 @@ export default function Panel({
   perfil,
   recibosPersistentes,
   tarifaVigente,
+  administracionTarifas,
 }: {
   datos: Titular[];
   perfil?: Rol;
   recibosPersistentes?: Recibo[];
   tarifaVigente?: number;
+  administracionTarifas?: { historial: TarifaRegistrada[]; hoy: string };
 }) {
   const [rol, asignar] = useState<Rol>(perfil ?? "tesorero");
   const [simulados, guardar] = useState<Recibo[]>([]);
@@ -319,6 +323,12 @@ export default function Panel({
                 </p>
               </details>
             </div>
+            {rol === "admin" && administracionTarifas && (
+              <AdministracionTarifas
+                tarifas={administracionTarifas.historial}
+                hoy={administracionTarifas.hoy}
+              />
+            )}
             <div className="historial">
               <h2>{persistente ? "Recibos de Dev" : "Recibos de prueba"}</h2>
               {!recibos.length && <p>Aún no hay recibos.</p>}

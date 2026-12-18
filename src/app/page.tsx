@@ -42,6 +42,11 @@ export default async function Page() {
       perfil={rol}
       recibosPersistentes={recibos}
       tarifaVigente={padron.tarifa.valor}
+      administracionTarifas={
+        rol === "admin"
+          ? { historial: padron.tarifas, hoy: padron.dia }
+          : undefined
+      }
     />
   );
 }

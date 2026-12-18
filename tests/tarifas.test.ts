@@ -97,3 +97,36 @@ test("retasa lo abierto, conserva el cierre histórico y reabre al anular su abo
     abonado: 25000,
   });
 });
+
+test("solo admin registra una subida futura o vigente, con historial intacto", async () => {
+  const { administraTarifas, validarNuevaTarifa } =
+    await import("../src/features/pagos/administracion-tarifas");
+  const anterior = { desde: "2023-01-01", valor: 65000 };
+  const historial = [anterior];
+  const nueva = { anterior, desde: "2026-12-17", valor: 70000 };
+  assert.equal(administraTarifas("admin"), true);
+  for (const rol of ["tesorero", "contador", "consulta"] as const)
+    assert.equal(administraTarifas(rol), false);
+  assert.equal(validarNuevaTarifa(historial, nueva, "2026-12-17"), null);
+  assert.match(
+    validarNuevaTarifa(
+      historial,
+      { ...nueva, desde: "2026-12-16" },
+      "2026-12-17",
+    )!,
+    /vigencia/,
+  );
+  assert.match(
+    validarNuevaTarifa(historial, { ...nueva, valor: 65000 }, "2026-12-17")!,
+    /superior/,
+  );
+  assert.match(
+    validarNuevaTarifa(
+      [...historial, { desde: "2027-01-01", valor: 68000 }],
+      nueva,
+      "2026-12-17",
+    )!,
+    /historial cambió/,
+  );
+  assert.deepEqual(historial, [anterior]);
+});

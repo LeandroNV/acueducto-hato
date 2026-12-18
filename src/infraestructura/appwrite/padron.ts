@@ -8,6 +8,8 @@ import {
   tarifaAlDia,
   type Tarifa,
 } from "@/features/pagos/tarifas";
+import { leerOperaciones } from "./cargos";
+import type { TarifaRegistrada } from "@/features/pagos/administracion-tarifas";
 import type { Titular } from "@/features/titulares/dominio";
 
 const id = z.string().min(1);
@@ -64,16 +66,16 @@ async function filas<T>(
 }
 
 // La ruta comprueba sesión y rol antes de leer la proyección ficticia.
-export async function leerPadronDev(
-  ahora = new Date(),
-): Promise<{
+export async function leerPadronDev(ahora = new Date()): Promise<{
   titulares: (Titular & { idsPuntos: string[] })[];
   tarifa: Tarifa;
+  dia: string;
+  tarifas: TarifaRegistrada[];
 }> {
   const cfg = config();
   const databaseId = process.env.APPWRITE_DATABASE_ID;
   const clave = process.env.APPWRITE_ROWS_READ_KEY;
-  if (!cfg || !databaseId || !clave)
+  if (cfg?.project !== "6b243d14000182a6e3a0" || !databaseId || !clave)
     throw new Error("Lectura de padrón sin configurar");
 
   const db = new TablesDB(
@@ -112,8 +114,13 @@ export async function leerPadronDev(
         db,
         databaseId,
         "tarifas",
-        z.object({ desde: z.iso.date(), valor: z.number().int().positive() }),
-        ["$id", "desde", "valor"],
+        z.object({
+          $id: id,
+          $createdAt: z.string(),
+          desde: z.iso.date(),
+          valor: z.number().int().positive(),
+        }),
+        ["$id", "$createdAt", "desde", "valor"],
       ),
       filas(
         db,
@@ -171,5 +178,21 @@ export async function leerPadronDev(
       registros,
     };
   });
-  return { titulares: padron, tarifa };
+  const operaciones = await leerOperaciones(db, databaseId);
+  const autores = new Map(
+    operaciones
+      .filter((o) => o.tipo === "registrar_tarifa")
+      .map((o) => [o.$id, o.actor_id]),
+  );
+  return {
+    titulares: padron,
+    dia,
+    tarifa: { desde: tarifa.desde, valor: tarifa.valor },
+    tarifas: tarifas.map((t) => ({
+      desde: t.desde,
+      valor: t.valor,
+      registrada: t.$createdAt,
+      actor: autores.get(t.$id),
+    })),
+  };
 }

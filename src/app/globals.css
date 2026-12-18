@@ -668,3 +668,41 @@ body:has(.acceso) {
     flex: 1 0 33%;
   }
 }
+
+.tarifas {
+  margin-bottom: 1.5rem;
+}
+.tarifas-cabecera {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+}
+.tarifas-cabecera strong {
+  font-size: 1.55rem;
+  color: var(--color-sea);
+}
+.tarifas-historial summary {
+  cursor: pointer;
+  min-height: 44px;
+  display: list-item;
+  padding-block: 0.6rem;
+  font-weight: 700;
+}
+.tarifas-historial li {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 0.45rem 1rem;
+  padding: 0.8rem 0;
+  border-top: 1px solid var(--linea);
+}
+.tarifas-historial li small {
+  display: block;
+}
+.tarifas-auditoria {
+  flex-basis: 100%;
+  overflow-wrap: anywhere;
+}

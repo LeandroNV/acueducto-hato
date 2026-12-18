@@ -20,3 +20,7 @@ Numerar por año de recaudo en Bogotá, comenzando con 000001. Nunca reutilizar 
 | Consulta | Vistas habilitadas | No | No |
 
 La demostración solo registra el rol ficticio y la hora local del dispositivo. La numeración y el registro duran hasta recargar. Para operar se requieren autenticación, escritura atómica en servidor, idempotencia, auditoría persistente y pruebas de concurrencia. Pendientes también las pruebas de teclado, zoom al 200 %, lector móvil y validación con usuarios.
+
+## Administración de tarifas
+
+Solo el administrador autenticado puede registrar un aumento de anualidad. Cada vigencia es única, comienza en una fecha local de Bogotá igual o posterior a hoy y debe ser posterior a la última vigencia registrada (incluidas las programadas). El nuevo importe debe superar la última tarifa. La tarifa y la operación con identificación del operador se agregan juntas al libro de Dev en una transacción; los cobros concurrentes compiten por la misma revisión. Se conserva el historial. Las disminuciones, correcciones retroactivas y cambios de una vigencia ya programada requieren reglas adicionales.
