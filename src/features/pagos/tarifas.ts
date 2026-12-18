@@ -38,7 +38,11 @@ export function tarifaAlDia(tarifas: readonly Tarifa[], dia: string): Tarifa {
   return vigente;
 }
 
-export type RegistroAnual = Omit<Registro, "punto"> & { valor?: number };
+export type RegistroAnual = {
+  anio: number;
+  estado: "Pagado" | "Pendiente" | "Sin información" | "No aplica";
+  valor?: number;
+};
 
 export function proyectarCuotas(
   punto: number,

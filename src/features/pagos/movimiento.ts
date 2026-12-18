@@ -5,12 +5,16 @@ const importe = z.number().int().min(0).max(Number.MAX_SAFE_INTEGER);
 const numero = z.string().regex(/^\d{4}-\d{6,}$/);
 const rol = z.enum(["admin", "tesorero", "contador", "consulta"]);
 const medio = z.enum(["Efectivo", "Nequi", "Transferencia"]);
-const linea = z.object({
-  punto: z.number().int().positive(),
-  anio: z.number().int().min(1900).max(9999),
-  valor: importe.positive(),
-  abono: importe,
-});
+const linea = z
+  .object({
+    punto: z.number().int().nonnegative(),
+    cargoId: z.string().min(1).max(36).optional(),
+    concepto: z.string().min(1).max(160).optional(),
+    anio: z.number().int().min(1900).max(9999),
+    valor: importe.positive(),
+    abono: importe,
+  })
+  .refine((l) => (l.cargoId ? !!l.concepto : l.punto > 0 && !l.concepto));
 
 export const solicitudCobro = z.object({
   intento: z.uuid(),

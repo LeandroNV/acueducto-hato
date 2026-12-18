@@ -15,7 +15,30 @@ export function saldo(tarifaVigente: number, abonado: number, cerrada = false) {
   if (cerrada) return 0;
   return Math.max(0, pesos(tarifaVigente) - pesos(abonado));
 }
-export type Cuota = { punto: number; anio: number; valor: number };
+export type Cuota = {
+  punto: number;
+  anio: number;
+  valor: number;
+  cargoId?: string;
+  concepto?: string;
+};
+export function claveCuota(c: {
+  punto: number;
+  anio: number;
+  cargoId?: string;
+}) {
+  return c.cargoId ? "cargo:" + c.cargoId : c.punto + "-" + c.anio;
+}
+export function nombreCuota(c: {
+  punto: number;
+  anio: number;
+  cargoId?: string;
+  concepto?: string;
+}) {
+  return c.cargoId
+    ? (c.concepto ?? "Cargo adicional")
+    : "Punto " + c.punto + " · " + c.anio;
+}
 export type Metodo = "Efectivo" | "Nequi" | "Transferencia";
 export type Destino = "Vueltas" | "Saldo a favor";
 export function distribuir(cuotas: Cuota[], importe: number) {
@@ -37,7 +60,7 @@ export function calcular(
 ) {
   const claves = new Set<string>();
   const aplicado = lineas.reduce((s, c) => {
-    const k = c.punto + "-" + c.anio;
+    const k = claveCuota(c);
     if (claves.has(k) || pesos(c.abono) > pesos(c.valor))
       throw Error("Distribución inválida");
     claves.add(k);
@@ -82,8 +105,14 @@ export function registrar(
 ): Recibo {
   if (!cobra(rol)) throw Error("Sin permiso para cobrar");
   for (const l of lineas) {
-    const r = t.registros.find((r) => r.punto === l.punto && r.anio === l.anio);
-    if (r?.estado !== "Pendiente" || r.valor !== l.valor)
+    const r = t.registros.find((r) => claveCuota(r) === claveCuota(l));
+    if (
+      r?.estado !== "Pendiente" ||
+      r.valor !== l.valor ||
+      r.punto !== l.punto ||
+      r.anio !== l.anio ||
+      r.concepto !== l.concepto
+    )
       throw Error("El saldo cambió");
   }
   const importes = calcular(lineas, recibido, objetivo, destino);
@@ -98,7 +127,15 @@ export function registrar(
     id: t.id,
     nombre: t.nombre,
     metodo,
-    lineas: lineas.filter((l) => l.abono),
+    lineas: lineas
+      .filter((l) => l.abono)
+      .map(({ punto, anio, valor, abono, cargoId, concepto }) => ({
+        punto,
+        anio,
+        valor,
+        abono,
+        ...(cargoId ? { cargoId, concepto } : {}),
+      })),
     fecha: ahora.toISOString(),
     rol,
   };
@@ -155,7 +192,7 @@ export function aplicar(t: Titular, recibos: Recibo[]): Titular {
   const pagos = new Map<string, { recibo: Recibo; linea: Linea }[]>();
   for (const recibo of propios) {
     for (const linea of recibo.lineas) {
-      const clave = linea.punto + "-" + linea.anio;
+      const clave = claveCuota(linea);
       const previos = pagos.get(clave) ?? [];
       previos.push({ recibo, linea });
       pagos.set(clave, previos);
@@ -168,7 +205,7 @@ export function aplicar(t: Titular, recibos: Recibo[]): Titular {
       if (r.estado !== "Pendiente") return r;
       const { abonado, valor } = importePendiente(
         r.valor,
-        pagos.get(r.punto + "-" + r.anio) ?? [],
+        pagos.get(claveCuota(r)) ?? [],
       );
       return valor
         ? { ...r, valor, abonado }

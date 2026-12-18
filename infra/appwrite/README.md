@@ -32,4 +32,12 @@ Aplicar tarifas-dev.json y cargar semilla-tarifas-dev.json en Dev. Cada vigencia
 
 Cada punto ficticio tiene un primer año exigible declarado explícitamente. La proyección completa los años exigibles hasta el año local actual sin escribir cuotas duplicadas. Las marcas «Sin información» y «No aplica» del padrón prevalecen sobre la proyección. Los años futuros quedan excluidos. Un punto sin primer año confirmado conserva solo sus registros conocidos. Antes de usar el padrón real se deben conciliar las fechas y los períodos históricos.
 
-Los abonos activos se descuentan de la tarifa vigente mientras la cuota siga abierta. El cierre conserva el importe al que se completó el abono. Si se anula un pago que sustentaba ese cierre, se vuelve a calcular el pendiente con los abonos que permanezcan activos. La gestión de otros cargos y la edición de tarifas desde la app quedan fuera de este incremento.
+Los abonos activos se descuentan de la tarifa vigente mientras la cuota siga abierta. El cierre conserva el importe al que se completó el abono. Si se anula un pago que sustentaba ese cierre, se vuelve a calcular el pendiente con los abonos que permanezcan activos. La edición de tarifas desde la app queda pendiente.
+
+## Matrícula y otros cargos
+
+Aplicar cargos-dev.json en Dev. La tabla de cargos guarda obligaciones creadas explícitamente y la de anulaciones conserva el motivo y operador. La matrícula tiene importe fijo de un millón de pesos y un punto obligatorio. Se impide otra matrícula vigente para ese punto. Los otros cargos quedan asociados al titular o a uno de sus puntos, con concepto e importe fijo. Los cargos no se generan retroactivamente a partir de las fechas del Excel.
+
+Administrador y tesorero crean cargos. Administrador y contador pueden anular un cargo sin abonos activos. Las aplicaciones de otros cargos se escriben en una tabla separada, dentro de la misma transacción del recibo. La cartera distingue cada cargo por su identificador, incluso cuando dos cargos comparten punto y año.
+
+La tabla operaciones_dev agrega una revisión transaccional compartida por creación y anulación de cargos, cobros y reversos. La secuencia histórica de recibos sigue intacta. Detener cualquier versión anterior de la caja antes de habilitar esta versión. No se autoriza introducir datos reales hasta completar la conciliación.

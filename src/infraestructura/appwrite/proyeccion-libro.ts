@@ -26,7 +26,10 @@ export function proyectarLibro(
   );
   const recibos = new Map<string, Recibo>();
   const aplicaciones = new Map<string, Fila[]>();
-  for (const fila of tablas.aplicaciones_pago) {
+  for (const fila of [
+    ...tablas.aplicaciones_pago,
+    ...(tablas.aplicaciones_cargo ?? []),
+  ]) {
     const lista = aplicaciones.get(fila.recibo_id) ?? [];
     lista.push(fila);
     aplicaciones.set(fila.recibo_id, lista);
@@ -61,6 +64,7 @@ export function proyectarLibro(
       );
       const ids: string[] = [];
       for (const linea of lineas) {
+        if (linea.cargo_id) continue;
         if (
           !linea.punto_id ||
           (ids[linea.punto - 1] && ids[linea.punto - 1] !== linea.punto_id)
@@ -73,7 +77,10 @@ export function proyectarLibro(
         ...cabecera,
         id: cabecera.titular_id,
         numero,
-        lineas,
+        lineas: lineas.map((l) => ({
+          ...l,
+          ...(l.cargo_id ? { cargoId: l.cargo_id, concepto: l.concepto } : {}),
+        })),
         fecha: new Date(cabecera.fecha).toISOString(),
       });
       verificar(e, r, ids);

@@ -1,0 +1,209 @@
+{
+  "tables": [
+    {
+      "table_id": "cargos_adicionales_dev",
+      "name": "Otros cargos y matrícula",
+      "columns": [
+        {
+          "key": "titular_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "punto_id",
+          "type": "varchar",
+          "size": 36,
+          "required": false
+        },
+        {
+          "key": "tipo",
+          "type": "varchar",
+          "size": 16,
+          "required": true
+        },
+        {
+          "key": "concepto",
+          "type": "varchar",
+          "size": 160,
+          "required": true
+        },
+        {
+          "key": "anio",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "valor",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "fecha",
+          "type": "datetime",
+          "required": true
+        },
+        {
+          "key": "actor_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        }
+      ],
+      "indexes": [
+        {
+          "key": "por_titular",
+          "type": "key",
+          "attributes": [
+            "titular_id"
+          ]
+        }
+      ],
+      "database_id": "acueducto",
+      "permissions": [],
+      "row_security": false
+    },
+    {
+      "table_id": "cargos_anulados_dev",
+      "name": "Anulaciones de cargos",
+      "columns": [
+        {
+          "key": "intento_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "motivo",
+          "type": "varchar",
+          "size": 500,
+          "required": true
+        },
+        {
+          "key": "fecha",
+          "type": "datetime",
+          "required": true
+        },
+        {
+          "key": "actor_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        }
+      ],
+      "indexes": [],
+      "database_id": "acueducto",
+      "permissions": [],
+      "row_security": false
+    },
+    {
+      "table_id": "aplicaciones_cargo",
+      "name": "Aplicaciones a otros cargos",
+      "columns": [
+        {
+          "key": "recibo_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "cargo_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "concepto",
+          "type": "varchar",
+          "size": 160,
+          "required": true
+        },
+        {
+          "key": "orden",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "punto",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "anio",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "valor",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "abono",
+          "type": "integer",
+          "required": true
+        }
+      ],
+      "indexes": [
+        {
+          "key": "por_recibo",
+          "type": "key",
+          "attributes": [
+            "recibo_id"
+          ]
+        },
+        {
+          "key": "por_cargo",
+          "type": "key",
+          "attributes": [
+            "cargo_id"
+          ]
+        }
+      ],
+      "database_id": "acueducto",
+      "permissions": [],
+      "row_security": false
+    },
+    {
+      "database_id": "acueducto",
+      "table_id": "operaciones_dev",
+      "name": "Operaciones del libro de Dev",
+      "permissions": [],
+      "row_security": false,
+      "columns": [
+        {
+          "key": "revision",
+          "type": "integer",
+          "required": true
+        },
+        {
+          "key": "actor_id",
+          "type": "varchar",
+          "size": 36,
+          "required": true
+        },
+        {
+          "key": "tipo",
+          "type": "varchar",
+          "size": 24,
+          "required": true
+        },
+        {
+          "key": "huella",
+          "type": "varchar",
+          "size": 64,
+          "required": true
+        }
+      ],
+      "indexes": [
+        {
+          "key": "revision_unica",
+          "type": "unique",
+          "attributes": [
+            "revision"
+          ]
+        }
+      ]
+    }
+  ]
+}

@@ -2,7 +2,8 @@ import Panel from "./panel";
 import { muestra } from "@/features/titulares/demo";
 import { perfil } from "@/features/acceso/sesion";
 import { leerPadronDev } from "@/infraestructura/appwrite/padron";
-import { leerRecibosDev } from "@/infraestructura/appwrite/caja";
+import { leerCajaDev } from "@/infraestructura/appwrite/caja";
+import { adjuntarCargos } from "@/features/pagos/cargos";
 import { redirect } from "next/navigation";
 export const dynamic = "force-dynamic";
 export default async function Page() {
@@ -10,7 +11,7 @@ export default async function Page() {
   if (modo === "demo") return <Panel datos={muestra} />;
   const rol = await perfil();
   if (!rol || rol === "denegado") redirect("/acceso");
-  const lectura = await Promise.all([leerPadronDev(), leerRecibosDev()]).catch(
+  const lectura = await Promise.all([leerPadronDev(), leerCajaDev()]).catch(
     () => null,
   );
   if (!lectura) {
@@ -24,16 +25,17 @@ export default async function Page() {
       </main>
     );
   }
-  const [padron, recibos] = lectura;
-  const datos = padron.titulares.map(
-    ({ id, nombre, documento, puntos, registros }) => ({
+  const [padron, caja] = lectura;
+  const recibos = caja.recibos;
+  const datos = padron.titulares
+    .map((t) => adjuntarCargos(t, caja.cargos))
+    .map(({ id, nombre, documento, puntos, registros }) => ({
       id,
       nombre,
       documento,
       puntos,
       registros,
-    }),
-  );
+    }));
   return (
     <Panel
       datos={datos}

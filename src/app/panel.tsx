@@ -3,9 +3,11 @@ import { Asistente } from "@/components/asistente";
 import { Paisaje } from "@/components/paisaje";
 import { salir } from "@/features/acceso/acciones";
 
+import { AsistenteCargo } from "@/features/pagos/asistente-cargo";
 import { Caja, Comprobante } from "@/features/pagos/caja";
 import {
   anular,
+  anula,
   aplicar,
   cobra,
   type Rol,
@@ -30,6 +32,7 @@ import {
   cop,
   pendiente,
   type Titular,
+  type Registro,
 } from "@/features/titulares/dominio";
 const secciones = ["Inicio", "Cobrar", "Titulares", "Cartera", "Más"] as const;
 const iconos = [House, ReceiptText, UsersRound, Wallet, Ellipsis];
@@ -37,17 +40,26 @@ type Vista = (typeof secciones)[number];
 const filtros = ["Todos", "Pendientes", "Al día"] as const;
 type Filtro = (typeof filtros)[number];
 
-function Puntos({ titular }: { titular: Titular }) {
+function Puntos({
+  titular,
+  anularCargo,
+}: {
+  titular: Titular;
+  anularCargo?: (r: Registro) => void;
+}) {
   return (
     <div className="puntos">
-      {Array.from({ length: titular.puntos }, (_, i) => (
-        <section className="punto" key={i}>
-          <h2>Punto {i + 1}</h2>
+      {[
+        ...Array.from({ length: titular.puntos }, (_, i) => i + 1),
+        ...(titular.registros.some((r) => r.punto === 0) ? [0] : []),
+      ].map((punto) => (
+        <section className="punto" key={punto}>
+          <h2>{punto ? "Punto " + punto : "Cargos del titular"}</h2>
           {titular.registros.map((r, j) => {
-            if (r.punto !== i + 1) return null;
+            if (r.punto !== punto) return null;
             const texto = (
               <>
-                <b>Cuota {r.anio}</b>
+                <b>{r.cargoId ? r.concepto : "Cuota " + r.anio}</b>
                 <span
                   className="estado"
                   data-estado={
@@ -66,6 +78,15 @@ function Puntos({ titular }: { titular: Titular }) {
             return (
               <div key={j} className="fila">
                 {texto}
+                {r.motivoAnulacion && <small>{r.motivoAnulacion}</small>}
+                {anularCargo &&
+                  r.cargoId &&
+                  r.estado === "Pendiente" &&
+                  !r.abonado && (
+                    <Button variant="outline" onClick={() => anularCargo(r)}>
+                      Anular cargo
+                    </Button>
+                  )}
               </div>
             );
           })}
@@ -80,8 +101,12 @@ function Detalle({
   cerrar,
   iniciarCobro,
   persistente,
+  nuevoCargo,
+  anularCargo,
 }: {
   titular: Titular;
+  nuevoCargo?: () => void;
+  anularCargo?: (r: Registro) => void;
   cerrar: () => void;
   iniciarCobro?: () => void;
   persistente: boolean;
@@ -116,22 +141,37 @@ function Detalle({
       }
     >
       {paso === 0 ? (
-        <div className="balance">
-          <p>
-            Estado{" "}
-            <b className="estado" data-estado={deuda ? "Pendiente" : "Pagado"}>
-              {deuda ? "Pendiente" : "Al día"}
-            </b>
-          </p>
-          <p>
-            Puntos de acueducto <b>{titular.puntos}</b>
-          </p>
-          <p>
-            Saldo a favor <b>{cop(titular.credito ?? 0)}</b>
-          </p>
-        </div>
+        <>
+          {" "}
+          <div className="balance">
+            <p>
+              Estado{" "}
+              <b
+                className="estado"
+                data-estado={deuda ? "Pendiente" : "Pagado"}
+              >
+                {deuda ? "Pendiente" : "Al día"}
+              </b>
+            </p>
+            <p>
+              Puntos de acueducto <b>{titular.puntos}</b>
+            </p>
+            <p>
+              Saldo a favor <b>{cop(titular.credito ?? 0)}</b>
+            </p>
+          </div>
+          {nuevoCargo && (
+            <Button
+              variant="outline"
+              className="mt-4 w-full"
+              onClick={nuevoCargo}
+            >
+              Añadir cargo
+            </Button>
+          )}
+        </>
       ) : (
-        <Puntos titular={titular} />
+        <Puntos titular={titular} anularCargo={anularCargo} />
       )}
     </Asistente>
   );
@@ -156,6 +196,10 @@ export default function Panel({
   const [vista, cambiar] = useState<Vista>("Inicio");
   const [filtro, seleccionarFiltro] = useState<Filtro>("Todos");
   const [detalle, mostrarDetalle] = useState<Titular>();
+  const [editorCargo, editarCargo] = useState<{
+    titular: Titular;
+    actual?: Registro;
+  }>();
   const permiteFiltros = vista === "Inicio" || vista === "Titulares";
   const [q, filtrar] = useState("");
   const [cliente, cobrarA] = useState<Titular>();
@@ -444,6 +488,22 @@ export default function Panel({
       {detalle && (
         <Detalle
           titular={detalle}
+          nuevoCargo={
+            persistente && cobra(rol)
+              ? () => {
+                  editarCargo({ titular: detalle });
+                  mostrarDetalle(undefined);
+                }
+              : undefined
+          }
+          anularCargo={
+            persistente && anula(rol)
+              ? (actual) => {
+                  editarCargo({ titular: detalle, actual });
+                  mostrarDetalle(undefined);
+                }
+              : undefined
+          }
           persistente={persistente}
           cerrar={() => mostrarDetalle(undefined)}
           iniciarCobro={
@@ -454,6 +514,13 @@ export default function Panel({
                 }
               : undefined
           }
+        />
+      )}
+      {editorCargo && (
+        <AsistenteCargo
+          titular={editorCargo.titular}
+          actual={editorCargo.actual}
+          cerrar={() => editarCargo(undefined)}
         />
       )}
       {cliente && (

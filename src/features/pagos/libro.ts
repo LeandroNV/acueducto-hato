@@ -53,7 +53,24 @@ export function asientosDe(
         credito: r.credito,
       },
     },
-    ...r.lineas.map((l, orden) => {
+    ...r.lineas.map((l, orden): Asiento => {
+      if (l.cargoId) {
+        if (!l.concepto) throw Error("Falta el concepto del cargo");
+        return {
+          tableId: "aplicaciones_cargo",
+          rowId: r.numero + "-" + (orden + 1),
+          data: {
+            recibo_id: r.numero,
+            cargo_id: l.cargoId,
+            concepto: l.concepto,
+            orden,
+            punto: l.punto,
+            anio: l.anio,
+            valor: l.valor,
+            abono: l.abono,
+          },
+        };
+      }
       const punto_id = puntos[l.punto - 1];
       if (!punto_id) throw new Error("Falta la identidad del punto de cobro");
       return {

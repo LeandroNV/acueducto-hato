@@ -1,6 +1,13 @@
-export type Registro = { punto: number; anio: number } & (
+export type Registro = {
+  punto: number;
+  anio: number;
+  cargoId?: string;
+  concepto?: string;
+  motivoAnulacion?: string;
+} & (
   | { estado: "Pagado" | "Pendiente"; valor: number; abonado?: number }
   | { estado: "Sin información" | "No aplica" }
+  | { estado: "Anulado"; valor: number }
 );
 export type Titular = {
   id: string;

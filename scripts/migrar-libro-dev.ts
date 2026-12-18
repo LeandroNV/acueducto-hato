@@ -88,7 +88,13 @@ async function migrar() {
 
   const tablas = Object.fromEntries(
     await Promise.all(
-      ["recibos", "aplicaciones_pago", "anulaciones", "movimientos_saldo"].map(
+      [
+        "recibos",
+        "aplicaciones_pago",
+        "aplicaciones_cargo",
+        "anulaciones",
+        "movimientos_saldo",
+      ].map(
         async (name) =>
           [name, await listarFilas(db, databaseId, name)] as const,
       ),

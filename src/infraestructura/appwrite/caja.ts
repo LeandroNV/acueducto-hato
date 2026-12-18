@@ -1,6 +1,8 @@
 import "server-only";
 import { AppwriteException, Client, TablesDB } from "node-appwrite";
-import { asientosDe } from "@/features/pagos/libro";
+import { asientosDe, type Asiento } from "@/features/pagos/libro";
+import { leerCargos, leerOperaciones } from "./cargos";
+import type { OtrosCargos } from "@/features/pagos/cargos";
 import { guardarAsientos, listarFilas } from "./libro-remoto";
 import { proyectarLibro } from "./proyeccion-libro";
 import { createHash } from "node:crypto";
@@ -59,7 +61,13 @@ async function historial() {
 async function leerLibro(eventos: Awaited<ReturnType<typeof historial>>) {
   const { db, databaseId } = almacen();
   const tablas = await Promise.all(
-    ["recibos", "aplicaciones_pago", "anulaciones", "movimientos_saldo"].map(
+    [
+      "recibos",
+      "aplicaciones_pago",
+      "aplicaciones_cargo",
+      "anulaciones",
+      "movimientos_saldo",
+    ].map(
       async (tableId) =>
         [tableId, await listarFilas(db, databaseId, tableId)] as const,
     ),
@@ -67,11 +75,79 @@ async function leerLibro(eventos: Awaited<ReturnType<typeof historial>>) {
   return proyectarLibro(eventos, Object.fromEntries(tablas));
 }
 
-export async function leerRecibosDev() {
-  return (await leerLibro(await historial())).reverse();
+export async function leerCajaDev() {
+  const { db, databaseId } = almacen();
+  const [recibos, cargos] = await Promise.all([
+    leerLibro(await historial()),
+    leerCargos(db, databaseId),
+  ]);
+  return { recibos: recibos.reverse(), cargos };
 }
-
 export class ConflictoCaja extends Error {}
+
+export type SnapshotCaja = {
+  recibos: Recibo[];
+  cargos: OtrosCargos;
+  revisionRecibos: number;
+};
+
+export async function ejecutarCaja(
+  solicitud: { intento: string },
+  actor: string,
+  tipo: string,
+  preparar: (snapshot: SnapshotCaja) => Promise<Asiento[]>,
+) {
+  const huella = createHash("sha256")
+    .update(JSON.stringify({ tipo, solicitud }))
+    .digest("hex");
+  const escritura = almacen(true);
+  const lectura = almacen();
+  for (let intento = 0; intento < 4; intento++) {
+    // Leer la revisión antes de los saldos. Cualquier operación concurrente compite por esta revisión.
+    const operaciones = await leerOperaciones(lectura.db, lectura.databaseId);
+    const movimientos = await historial();
+    const anterior =
+      operaciones.find((o) => o.$id === solicitud.intento) ??
+      movimientos.find((o) => o.$id === solicitud.intento);
+    if (anterior) {
+      if (anterior.actor_id !== actor || anterior.huella !== huella)
+        throw new ConflictoCaja(
+          "Este intento ya se registró con otros datos. Revisa el historial.",
+        );
+      return;
+    }
+    const [recibos, cargos] = await Promise.all([
+      leerLibro(movimientos),
+      leerCargos(lectura.db, lectura.databaseId),
+    ]);
+    const asientos = await preparar({
+      recibos,
+      cargos,
+      revisionRecibos: movimientos.length,
+    });
+    try {
+      await guardarAsientos(escritura.db, escritura.databaseId, [
+        {
+          tableId: "operaciones_dev",
+          rowId: solicitud.intento,
+          data: {
+            revision: operaciones.length + 1,
+            actor_id: actor,
+            huella,
+            tipo,
+          },
+        },
+        ...asientos,
+      ]);
+      return;
+    } catch (e) {
+      if (!(e instanceof AppwriteException) || e.code !== 409) throw e;
+    }
+  }
+  throw new ConflictoCaja(
+    "Hay otra operación en curso. Reintenta desde este mismo paso.",
+  );
+}
 
 export async function guardarMovimiento(
   solicitud: { intento: string },
@@ -79,48 +155,31 @@ export async function guardarMovimiento(
   tipo: TipoMovimiento,
   calcular: (
     recibos: Recibo[],
+    cargos: OtrosCargos,
   ) => Promise<{ recibo: Recibo; puntos: string[] }>,
 ) {
-  const huella = createHash("sha256")
-    .update(JSON.stringify({ tipo, solicitud }))
-    .digest("hex");
-  const conexion = almacen(true);
-  for (let intento = 0; intento < 4; intento++) {
-    const movimientos = await historial();
-    const anterior = movimientos.find((x) => x.$id === solicitud.intento);
-    if (anterior) {
-      if (anterior.actor_id !== actor || anterior.huella !== huella) {
-        throw new ConflictoCaja(
-          "Este intento ya se registró con otros datos. Revisa los recibos antes de continuar.",
-        );
-      }
-      return;
-    }
-    const { recibo, puntos } = await calcular(await leerLibro(movimientos));
-    const asientos = asientosDe(tipo, solicitud.intento, actor, recibo, puntos);
-    try {
-      // La revisión única sigue serializando operaciones. El recibo y sus asientos se confirman en la misma transacción.
-      await guardarAsientos(conexion.db, conexion.databaseId, [
+  return ejecutarCaja(
+    solicitud,
+    actor,
+    tipo,
+    async ({ recibos, cargos, revisionRecibos }) => {
+      const { recibo, puntos } = await calcular(recibos, cargos);
+      return [
         {
           tableId: tabla,
           rowId: solicitud.intento,
           data: {
-            revision: movimientos.length + 1,
+            revision: revisionRecibos + 1,
             actor_id: actor,
-            huella,
+            huella: createHash("sha256")
+              .update(JSON.stringify({ tipo, solicitud }))
+              .digest("hex"),
             tipo,
             recibo: JSON.stringify(recibo),
           },
         },
-        ...asientos,
-      ]);
-      return;
-    } catch (error) {
-      if (!(error instanceof AppwriteException) || error.code !== 409)
-        throw error;
-    }
-  }
-  throw new ConflictoCaja(
-    "Hay otra operación en curso. Reintenta desde este mismo paso.",
+        ...asientosDe(tipo, solicitud.intento, actor, recibo, puntos),
+      ];
+    },
   );
 }

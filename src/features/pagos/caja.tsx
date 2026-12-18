@@ -7,6 +7,8 @@ import { cop, type Titular } from "../titulares/dominio";
 import {
   anula,
   calcular,
+  claveCuota,
+  nombreCuota,
   distribuir,
   registrar,
   type Rol,
@@ -195,9 +197,9 @@ export function Caja({
                 }}
               />
               <span>
-                <b>Cuota {r.anio}</b>
+                <b>{r.cargoId ? r.concepto : "Cuota " + r.anio}</b>
                 <small>
-                  Punto {r.punto}
+                  {r.punto ? "Punto " + r.punto : "Titular"}
                   {r.abonado ? " · Parcial" : ""}
                 </small>
               </span>
@@ -273,7 +275,7 @@ export function Caja({
           {lineas.map((l, i) => (
             <label className="reparto" key={i}>
               <span>
-                Punto {l.punto} · {l.anio}
+                {nombreCuota(l)}
                 <small>Hasta {cop(l.valor)}</small>
               </span>
               <input
@@ -305,8 +307,8 @@ export function Caja({
           </p>
           <div className="detalle">
             {lineas.map((l) => (
-              <p key={l.punto + "-" + l.anio}>
-                Punto {l.punto} · {l.anio}
+              <p key={claveCuota(l)}>
+                {nombreCuota(l)}
                 <b>{cop(l.abono)}</b>
               </p>
             ))}
@@ -422,8 +424,8 @@ export function Comprobante({
         <summary>Ver distribución y vueltas</summary>
         <div className="detalle">
           {r.lineas.map((l) => (
-            <p key={l.punto + "-" + l.anio}>
-              Punto {l.punto} · {l.anio}
+            <p key={claveCuota(l)}>
+              {nombreCuota(l)}
               <b>{cop(l.abono)}</b>
             </p>
           ))}
@@ -496,8 +498,8 @@ export function Comprobante({
                     </p>
                     <div className="detalle">
                       {r.lineas.map((l) => (
-                        <p key={l.punto + "-" + l.anio}>
-                          Punto {l.punto} · {l.anio}
+                        <p key={claveCuota(l)}>
+                          {nombreCuota(l)}
                           <b>{cop(l.abono)}</b>
                         </p>
                       ))}

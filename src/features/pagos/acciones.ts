@@ -7,6 +7,7 @@ import {
   guardarMovimiento,
 } from "@/infraestructura/appwrite/caja";
 import { leerPadronDev } from "@/infraestructura/appwrite/padron";
+import { adjuntarCargos } from "./cargos";
 import { anula, anular, aplicar, cobra, registrar } from "./dominio";
 import {
   solicitudAnulacion,
@@ -37,38 +38,43 @@ export async function confirmarCobro(datos: unknown): Promise<ResultadoCaja> {
   const solicitud = entrada.data;
 
   try {
-    await guardarMovimiento(solicitud, actor.id, "cobro", async (recibos) => {
-      const ahora = new Date();
-      const base = (await leerPadronDev(ahora)).titulares.find(
-        (t) => t.id === solicitud.titular,
-      );
-      if (!base) throw new ConflictoCaja("El titular ya no está disponible.");
-      try {
-        return {
-          puntos: base.idsPuntos,
-          recibo: registrar(
-            recibos,
-            actor.rol,
-            aplicar(base, recibos),
-            solicitud.lineas,
-            solicitud.metodo,
-            solicitud.recibido,
-            solicitud.objetivo,
-            solicitud.destino,
-            ahora,
-          ),
-        };
-      } catch (error) {
-        if (error instanceof Error && error.message === "El saldo cambió") {
+    await guardarMovimiento(
+      solicitud,
+      actor.id,
+      "cobro",
+      async (recibos, cargos) => {
+        const ahora = new Date();
+        const base = (await leerPadronDev(ahora)).titulares.find(
+          (t) => t.id === solicitud.titular,
+        );
+        if (!base) throw new ConflictoCaja("El titular ya no está disponible.");
+        try {
+          return {
+            puntos: base.idsPuntos,
+            recibo: registrar(
+              recibos,
+              actor.rol,
+              aplicar(adjuntarCargos(base, cargos), recibos),
+              solicitud.lineas,
+              solicitud.metodo,
+              solicitud.recibido,
+              solicitud.objetivo,
+              solicitud.destino,
+              ahora,
+            ),
+          };
+        } catch (error) {
+          if (error instanceof Error && error.message === "El saldo cambió") {
+            throw new ConflictoCaja(
+              "El saldo cambió. Cierra el asistente y vuelve a seleccionar las cuotas.",
+            );
+          }
           throw new ConflictoCaja(
-            "El saldo cambió. Cierra el asistente y vuelve a seleccionar las cuotas.",
+            "Revisa los importes y la distribución del abono.",
           );
         }
-        throw new ConflictoCaja(
-          "Revisa los importes y la distribución del abono.",
-        );
-      }
-    });
+      },
+    );
     revalidatePath("/");
     return { ok: true };
   } catch (error) {
