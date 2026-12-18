@@ -45,11 +45,14 @@ export async function confirmarCobro(datos: unknown): Promise<ResultadoCaja> {
       solicitud,
       actor.id,
       "cobro",
-      async (recibos, cargos, puntosAplicados, eventosPadron) => {
+      async (recibos, cargos, puntosAplicados, eventosPadron, tarifas) => {
         const ahora = new Date();
         const base =
           config()?.project === proyectoProduccion
-            ? await leerBaseTitularProduccion(solicitud.titular, eventosPadron)
+            ? await leerBaseTitularProduccion(solicitud.titular, {
+                eventosPadron,
+                tarifas,
+              })
             : (await leerPadronDev(ahora)).titulares.find(
                 (t) => t.id === solicitud.titular,
               );

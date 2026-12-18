@@ -10,7 +10,12 @@ import {
   type EventoPadron,
 } from "@/features/titulares/gestion";
 import { leerCaja } from "./caja";
-import { fechaBogota, tarifaAlDia } from "@/features/pagos/tarifas";
+import {
+  fechaBogota,
+  tarifaAlDia,
+  type Tarifa,
+} from "@/features/pagos/tarifas";
+import { tarifasApertura } from "./tarifas-produccion";
 import {
   paginaDirectorio,
   baseTitularHistorico,
@@ -41,10 +46,6 @@ const esquemaCuota = z.object({
   abono_historico: importe,
   valor_liquidado: importe.nullish(),
 });
-const esquemaTarifa = z.object({
-  desde: z.iso.date(),
-  valor: importe.positive(),
-});
 
 function almacenPadron() {
   const cfg = config();
@@ -68,30 +69,21 @@ async function autorizar() {
   return almacenPadron();
 }
 
-function leerTarifas(db: TablesDB) {
-  return filas(db, databaseId, "tarifas", esquemaTarifa, [
-    "$id",
-    "desde",
-    "valor",
-  ]);
-}
-
 async function aperturaConciliada(proyecto: string) {
   "use cache";
   cacheTag(`apertura:${proyecto}`);
   cacheLife({ stale: 0, revalidate: 300, expire: 600 });
   if (proyecto !== proyectoProduccion) throw Error("Entorno incorrecto");
   const db = almacenPadron();
-  const [marca, ts, ps, cs, tarifas] = await Promise.all([
+  const [marca, ts, ps, cs] = await Promise.all([
     db.getRow({ databaseId, tableId: "apertura", rowId: "inicial" }),
     titulares(db),
     periodos(db),
     cuotas(db),
-    leerTarifas(db),
   ]);
   const apertura = z.object({ corte: anio, resumen: z.string() }).parse(marca);
   const corte = apertura.corte;
-  const tarifaApertura = tarifaAlDia(tarifas, `${corte}-12-31`).valor;
+  const tarifaApertura = tarifaAlDia(tarifasApertura, `${corte}-12-31`).valor;
   const resumen = z
     .object({
       titulares: importe,
@@ -206,16 +198,11 @@ export async function leerPadronActual(eventos: EventoPadron[]) {
 }
 
 export async function leerDirectorioProduccion(solicitud: SolicitudDirectorio) {
-  const db = await autorizar();
+  await autorizar();
   const [
     { ts, ps, cs, corte },
-    tarifas,
-    { recibos, eventosPadron, cargos, puntosAplicados },
-  ] = await Promise.all([
-    aperturaConciliada(proyectoProduccion),
-    leerTarifas(db),
-    leerCaja(),
-  ]);
+    { recibos, eventosPadron, cargos, puntosAplicados, tarifas },
+  ] = await Promise.all([aperturaConciliada(proyectoProduccion), leerCaja()]);
   const dia = fechaBogota(new Date());
   const valor = tarifaAlDia(tarifas, dia).valor;
   const porPunto = Map.groupBy(cs, (c) => c.punto_id);
@@ -257,16 +244,14 @@ export async function leerDirectorioProduccion(solicitud: SolicitudDirectorio) {
 
 export async function leerBaseTitularProduccion(
   titularId: string,
-  eventos?: EventoPadron[] | Promise<EventoPadron[]>,
+  libro?:
+    | { eventosPadron: EventoPadron[]; tarifas: Tarifa[] }
+    | Promise<{ eventosPadron: EventoPadron[]; tarifas: Tarifa[] }>,
 ) {
-  const db = await autorizar();
-  const [{ ts, ps, cs, corte }, tarifas, eventosPadron] = await Promise.all([
-    aperturaConciliada(proyectoProduccion),
-    leerTarifas(db),
-    eventos
-      ? Promise.resolve(eventos)
-      : leerCaja().then((c) => c.eventosPadron),
-  ]);
+  await autorizar();
+  const [{ ts, ps, cs, corte }, { tarifas, eventosPadron }] = await Promise.all(
+    [aperturaConciliada(proyectoProduccion), libro ?? leerCaja()],
+  );
   const dia = fechaBogota(new Date());
   const valor = tarifaAlDia(tarifas, dia).valor;
   const actual = proyectarPadron(
@@ -297,10 +282,7 @@ export async function leerBaseTitularProduccion(
 export async function leerFichaProduccion(titularId: string) {
   const libro = leerCaja();
   const [base, { recibos, cargos, puntosAplicados }] = await Promise.all([
-    leerBaseTitularProduccion(
-      titularId,
-      libro.then((c) => c.eventosPadron),
-    ),
+    leerBaseTitularProduccion(titularId, libro),
     libro,
   ]);
   const proyectado = aplicarProduccion(base, recibos, cargos, puntosAplicados);

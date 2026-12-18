@@ -23,7 +23,7 @@ La demostración solo registra el rol ficticio y la hora local del dispositivo. 
 
 ## Administración de tarifas
 
-Solo el administrador autenticado puede registrar un aumento de anualidad. Cada vigencia es única, comienza en una fecha local de Bogotá igual o posterior a hoy y debe ser posterior a la última vigencia registrada (incluidas las programadas). El nuevo importe debe superar la última tarifa. La tarifa y la operación con identificación del operador se agregan juntas al libro de Dev en una transacción; los cobros concurrentes compiten por la misma revisión. Se conserva el historial. Las disminuciones, correcciones retroactivas y cambios de una vigencia ya programada requieren reglas adicionales.
+Solo el administrador autenticado puede registrar un aumento de anualidad. Cada vigencia es única, comienza en una fecha local de Bogotá igual o posterior a hoy y debe ser posterior a la última vigencia registrada (incluidas las programadas). El nuevo importe debe superar la última tarifa. La tarifa y la operación con identificación del operador se agregan juntas al libro del entorno en una transacción; los cobros concurrentes compiten por la misma revisión. Producción requiere la escritura operativa habilitada. Se conserva el historial y la apertura conciliada se comprueba con las tarifas originales. Las disminuciones, correcciones retroactivas y cambios de una vigencia ya programada requieren reglas adicionales.
 
 ## Gestión de titulares
 

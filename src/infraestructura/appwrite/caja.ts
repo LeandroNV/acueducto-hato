@@ -12,6 +12,8 @@ import { z } from "zod";
 import { eventoPadron, type EventoPadron } from "@/features/titulares/gestion";
 import { config, identidad } from "@/features/acceso/sesion";
 import { cacheLife, cacheTag } from "next/cache";
+import { conciliarTarifasProduccion, filaTarifa } from "./tarifas-produccion";
+import type { TarifaRegistrada } from "@/features/pagos/administracion-tarifas";
 import { proyectoDev, proyectoProduccion } from "@/features/acceso/entorno";
 import type { Recibo } from "@/features/pagos/dominio";
 import {
@@ -120,45 +122,63 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
     const operaciones = await leerOperaciones(db, databaseId, produccion);
     try {
       const lecturaMovimientos = historial(lectura);
-      const [movimientos, { recibos, puntosAplicados }, cargos, padron] =
-        await Promise.all([
-          lecturaMovimientos,
-          leerLibro(lectura, lecturaMovimientos),
-          leerCargos(db, databaseId, produccion),
-          produccion
-            ? listarFilas(db, databaseId, "eventos_padron", "revision").then(
-                (filas) =>
-                  filas.map((f) =>
-                    z
-                      .object({
-                        $id: z.string(),
-                        revision: z.number().int().positive(),
-                        actor_id: z.string(),
-                        huella: z.string().length(64),
-                        evento: z
-                          .string()
-                          .transform((json) =>
-                            eventoPadron.parse(JSON.parse(json)),
-                          ),
-                      })
-                      .parse(f),
-                  ),
-              )
-            : Promise.resolve([]),
-        ]);
+      const [
+        movimientos,
+        { recibos, puntosAplicados },
+        cargos,
+        padron,
+        filasTarifa,
+      ] = await Promise.all([
+        lecturaMovimientos,
+        leerLibro(lectura, lecturaMovimientos),
+        leerCargos(db, databaseId, produccion),
+        produccion
+          ? listarFilas(db, databaseId, "eventos_padron", "revision").then(
+              (filas) =>
+                filas.map((f) =>
+                  z
+                    .object({
+                      $id: z.string(),
+                      revision: z.number().int().positive(),
+                      actor_id: z.string(),
+                      huella: z.string().length(64),
+                      evento: z
+                        .string()
+                        .transform((json) =>
+                          eventoPadron.parse(JSON.parse(json)),
+                        ),
+                    })
+                    .parse(f),
+                ),
+            )
+          : Promise.resolve([]),
+        produccion
+          ? listarFilas(db, databaseId, "tarifas").then((filas) =>
+              filas.map((f) => filaTarifa.parse(f)),
+            )
+          : Promise.resolve([]),
+      ]);
       const despues = await ultimaRevision(lectura);
       if (
         operaciones.length !== despues.revision ||
         (operaciones.at(-1)?.$id ?? "") !== despues.$id
       )
         continue;
+      const tarifas = produccion
+        ? conciliarTarifasProduccion(filasTarifa, operaciones)
+        : [];
+      const ajustesTarifa = operaciones.filter(
+        (o) => o.tipo === "registrar_tarifa",
+      ).length;
       if (
         produccion &&
-        (operaciones.length !== movimientos.length + padron.length ||
+        (operaciones.length !==
+          movimientos.length + padron.length + ajustesTarifa ||
           operaciones
-            .filter((o) => o.tipo !== "padron")
+            .filter((o) => o.tipo !== "padron" && o.tipo !== "registrar_tarifa")
             .some((o, i) => o.$id !== movimientos[i]?.$id) ||
           operaciones.some((o) => {
+            if (o.tipo === "registrar_tarifa") return false;
             if (o.tipo === "padron") {
               const e = padron.find((p) => p.$id === o.$id);
               return (
@@ -215,6 +235,7 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
         cargos,
         eventosPadron: padron.map((p) => p.evento),
         puntosAplicados,
+        tarifas,
       };
     } catch (e) {
       const despues = await ultimaRevision(lectura);
@@ -263,8 +284,8 @@ async function libroPorRevision(
   const ultima = snapshot.operaciones.at(-1);
   if ((ultima?.revision ?? 0) !== revision || (ultima?.$id ?? "") !== id)
     return null;
-  const { recibos, cargos, eventosPadron, puntosAplicados } = snapshot;
-  return { recibos, cargos, eventosPadron, puntosAplicados };
+  const { recibos, cargos, eventosPadron, puntosAplicados, tarifas } = snapshot;
+  return { recibos, cargos, eventosPadron, puntosAplicados, tarifas };
 }
 
 export async function leerCaja() {
@@ -276,12 +297,13 @@ export async function leerCaja() {
   const snapshot =
     (await libroPorRevision(proyecto, ultima.revision, ultima.$id)) ??
     (await leerSnapshot(lectura));
-  const { recibos, cargos, eventosPadron, puntosAplicados } = snapshot;
+  const { recibos, cargos, eventosPadron, puntosAplicados, tarifas } = snapshot;
   return {
     recibos: [...recibos].reverse(),
     cargos,
     eventosPadron,
     puntosAplicados,
+    tarifas,
   };
 }
 export class ConflictoCaja extends Error {}
@@ -293,6 +315,7 @@ export type SnapshotCaja = {
   revision: number;
   eventosPadron: EventoPadron[];
   puntosAplicados: PuntosAplicados;
+  tarifas: TarifaRegistrada[];
 };
 
 export async function ejecutarCaja(
@@ -310,7 +333,8 @@ export async function ejecutarCaja(
     escritura.produccion &&
     tipo !== "cobro" &&
     tipo !== "anulacion" &&
-    tipo !== "padron"
+    tipo !== "padron" &&
+    tipo !== "registrar_tarifa"
   )
     throw new ConflictoCaja(
       "Esta operación todavía no está habilitada en producción.",
@@ -330,6 +354,7 @@ export async function ejecutarCaja(
       cargos,
       eventosPadron,
       puntosAplicados,
+      tarifas,
     } = await leerSnapshot(lectura);
     const anterior =
       operaciones.find((o) => o.$id === solicitud.intento) ??
@@ -348,6 +373,7 @@ export async function ejecutarCaja(
       revision: operaciones.length,
       eventosPadron,
       puntosAplicados,
+      tarifas,
     });
     try {
       await guardarAsientos(escritura.db, escritura.databaseId, [
@@ -382,6 +408,7 @@ export async function guardarMovimiento(
     cargos: OtrosCargos,
     puntosAplicados: PuntosAplicados,
     eventosPadron: EventoPadron[],
+    tarifas: TarifaRegistrada[],
   ) => Promise<{ recibo: Recibo; puntos: string[] }>,
 ) {
   return ejecutarCaja(
@@ -394,12 +421,14 @@ export async function guardarMovimiento(
       revisionRecibos,
       puntosAplicados,
       eventosPadron,
+      tarifas,
     }) => {
       const { recibo, puntos } = await calcular(
         recibos,
         cargos,
         puntosAplicados,
         eventosPadron,
+        tarifas,
       );
       return [
         {

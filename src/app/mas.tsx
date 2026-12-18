@@ -15,7 +15,10 @@ import { Button } from "@/components/ui/button";
 import { salir } from "@/features/acceso/acciones";
 import { buscar, cop } from "@/features/titulares/dominio";
 import { Comprobante } from "@/features/pagos/caja";
-import { AdministracionTarifas } from "@/features/pagos/administracion-tarifas-ui";
+import {
+  AdministracionTarifas,
+  TarifasProduccion,
+} from "@/features/pagos/administracion-tarifas-ui";
 import type { Recibo, Rol } from "@/features/pagos/dominio";
 import type { TarifaRegistrada } from "@/features/pagos/administracion-tarifas";
 
@@ -309,7 +312,9 @@ export function Mas({
           )}
         </section>
       ) : seccion === "Tarifas" ? (
-        !produccion && rol === "admin" && administracionTarifas ? (
+        produccion && rol === "admin" ? (
+          <TarifasProduccion />
+        ) : !produccion && rol === "admin" && administracionTarifas ? (
           <AdministracionTarifas
             tarifas={administracionTarifas.historial}
             hoy={administracionTarifas.hoy}
@@ -326,7 +331,7 @@ export function Mas({
             </div>
             <p className="pista">
               {produccion
-                ? "La modificación de tarifas se habilitará en una etapa posterior."
+                ? "El administrador puede registrar cambios de tarifa."
                 : "El administrador puede registrar cambios de tarifa."}
             </p>
           </section>

@@ -32,7 +32,7 @@ Aplicar tarifas-dev.json y cargar semilla-tarifas-dev.json en Dev. Cada vigencia
 
 Cada punto ficticio tiene un primer año exigible declarado explícitamente. La proyección completa los años exigibles hasta el año local actual sin escribir cuotas duplicadas. Las marcas «Sin información» y «No aplica» del padrón prevalecen sobre la proyección. Los años futuros quedan excluidos. Un punto sin primer año confirmado conserva solo sus registros conocidos. Antes de usar el padrón real se deben conciliar las fechas y los períodos históricos.
 
-Los abonos activos se descuentan de la tarifa vigente mientras la cuota siga abierta. El cierre conserva el importe al que se completó el abono. Si se anula un pago que sustentaba ese cierre, se vuelve a calcular el pendiente con los abonos que permanezcan activos. La edición de tarifas desde la app queda pendiente.
+Los abonos activos se descuentan de la tarifa vigente mientras la cuota siga abierta. El cierre conserva el importe al que se completó el abono. Si se anula un pago que sustentaba ese cierre, se vuelve a calcular el pendiente con los abonos que permanezcan activos. El administrador puede registrar aumentos en Dev y en producción operativa. En producción, las filas nuevas de `tarifas` se registran atómicamente con `operaciones` y se verifican contra la huella del intento; las dos tarifas importadas de apertura son inmutables. No se requiere ampliar el esquema existente.
 
 ## Matrícula y otros cargos
 

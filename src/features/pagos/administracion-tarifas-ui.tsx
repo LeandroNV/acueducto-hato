@@ -1,11 +1,14 @@
 "use client";
 
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Asistente } from "@/components/asistente";
 import { Button } from "@/components/ui/button";
 import { cop } from "../titulares/dominio";
 import { tarifaAlDia } from "./tarifas";
-import { registrarTarifa } from "./acciones-tarifas";
+import {
+  consultarTarifasProduccion,
+  registrarTarifa,
+} from "./acciones-tarifas";
 import {
   solicitudTarifa,
   validarNuevaTarifa,
@@ -23,9 +26,13 @@ const fechaVisible = (dia: string) =>
 export function AdministracionTarifas({
   tarifas,
   hoy,
+  editable = true,
+  alRegistrar,
 }: {
   tarifas: TarifaRegistrada[];
   hoy: string;
+  editable?: boolean;
+  alRegistrar?: () => void;
 }) {
   const vigente = tarifaAlDia(tarifas, hoy);
   const historial = [...tarifas].sort((a, b) => b.desde.localeCompare(a.desde));
@@ -39,7 +46,9 @@ export function AdministracionTarifas({
         </div>
         <strong>{cop(vigente.valor)}</strong>
       </div>
-      <Button onClick={() => abrir(true)}>Registrar nueva tarifa</Button>
+      {editable && (
+        <Button onClick={() => abrir(true)}>Registrar nueva tarifa</Button>
+      )}
       <details className="tarifas-historial">
         <summary>Historial de vigencias ({historial.length})</summary>
         <ul>
@@ -74,9 +83,73 @@ export function AdministracionTarifas({
           tarifas={historial}
           hoy={hoy}
           cerrar={() => abrir(false)}
+          alRegistrar={() => {
+            abrir(false);
+            alRegistrar?.();
+          }}
         />
       )}
     </section>
+  );
+}
+
+export function TarifasProduccion() {
+  const [datos, cargar] = useState<{
+    historial: TarifaRegistrada[];
+    hoy: string;
+    editable: boolean;
+  }>();
+  const [revision, actualizar] = useState(0);
+  const [pendiente, ocupar] = useState(true);
+  const [error, indicarError] = useState("");
+  function recargar() {
+    ocupar(true);
+    indicarError("");
+    actualizar((n) => n + 1);
+  }
+  useEffect(() => {
+    let vigente = true;
+    consultarTarifasProduccion()
+      .then((r) => {
+        if (!vigente) return;
+        if (r.ok) cargar(r);
+        else indicarError(r.mensaje);
+      })
+      .catch(() => {
+        if (vigente)
+          indicarError("No se pudo consultar el historial de tarifas.");
+      })
+      .finally(() => {
+        if (vigente) ocupar(false);
+      });
+    return () => {
+      vigente = false;
+    };
+  }, [revision]);
+  return (
+    <>
+      {pendiente && (
+        <p className="pista" role="status">
+          Consultando tarifas…
+        </p>
+      )}
+      {error && (
+        <div className="aviso" role="alert">
+          {error}{" "}
+          <Button variant="outline" onClick={recargar}>
+            Reintentar
+          </Button>
+        </div>
+      )}
+      {datos && (
+        <AdministracionTarifas
+          tarifas={datos.historial}
+          hoy={datos.hoy}
+          editable={datos.editable && !pendiente && !error}
+          alRegistrar={recargar}
+        />
+      )}
+    </>
   );
 }
 
@@ -84,10 +157,12 @@ function EditorTarifa({
   tarifas,
   hoy,
   cerrar,
+  alRegistrar,
 }: {
   tarifas: TarifaRegistrada[];
   hoy: string;
   cerrar: () => void;
+  alRegistrar: () => void;
 }) {
   const ultima = tarifas[0];
   const siguienteDia = new Date(ultima.desde + "T00:00:00Z");
@@ -126,7 +201,7 @@ function EditorTarifa({
         ...entrada,
         intento: intento.current,
       });
-      if (resultado.ok) cerrar();
+      if (resultado.ok) alRegistrar();
       else indicarError(resultado.mensaje);
     } catch {
       indicarError("No se confirmó la tarifa. Reintenta desde este paso.");
