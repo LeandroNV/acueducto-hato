@@ -1,0 +1,245 @@
+"use client";
+
+import {
+  CircleUserRound,
+  LogOut,
+  Search,
+  ReceiptText,
+  Settings2,
+  ChevronDown,
+} from "lucide-react";
+import { useState } from "react";
+import { Button } from "@/components/ui/button";
+import { salir } from "@/features/acceso/acciones";
+import { buscar, cop } from "@/features/titulares/dominio";
+import { Comprobante } from "@/features/pagos/caja";
+import { AdministracionTarifas } from "@/features/pagos/administracion-tarifas-ui";
+import type { Recibo, Rol } from "@/features/pagos/dominio";
+import type { TarifaRegistrada } from "@/features/pagos/administracion-tarifas";
+
+const estados = ["Todos", "Registrados", "Anulados"] as const;
+const roles: Record<Rol, string> = {
+  admin: "Administrador",
+  tesorero: "Tesorero",
+  contador: "Contador",
+  consulta: "Consulta",
+};
+type Seccion = "Recibos" | "Tarifas" | "Cuenta";
+
+export function Mas({
+  perfil,
+  rol,
+  recibos,
+  persistente,
+  tarifaVigente,
+  administracionTarifas,
+  asignar,
+  revertir,
+}: {
+  perfil?: Rol;
+  rol: Rol;
+  recibos: Recibo[];
+  persistente: boolean;
+  tarifaVigente?: number;
+  administracionTarifas?: { historial: TarifaRegistrada[]; hoy: string };
+  asignar: (rol: Rol) => void;
+  revertir: (recibo: Recibo, motivo: string) => void;
+}) {
+  const [seccion, seleccionar] = useState<Seccion>("Recibos");
+  const [consulta, escribir] = useState("");
+  const [estado, filtrar] = useState<(typeof estados)[number]>("Todos");
+  const puedeVerTarifa = tarifaVigente !== undefined;
+  const secciones = [
+    { nombre: "Recibos" as const, Icon: ReceiptText },
+    ...(puedeVerTarifa
+      ? [{ nombre: "Tarifas" as const, Icon: Settings2 }]
+      : []),
+    { nombre: "Cuenta" as const, Icon: CircleUserRound },
+  ];
+  const coincidencias = recibos.filter((r) =>
+    buscar(r.nombre + " " + r.numero).includes(buscar(consulta)),
+  );
+  const cantidades = {
+    Todos: coincidencias.length,
+    Registrados: coincidencias.filter((r) => !r.reverso).length,
+    Anulados: coincidencias.filter((r) => !!r.reverso).length,
+  };
+  const visibles = coincidencias.filter(
+    (r) =>
+      estado === "Todos" || (estado === "Anulados" ? !!r.reverso : !r.reverso),
+  );
+  return (
+    <section className="mas">
+      <div
+        className="mas-navegacion"
+        role="group"
+        aria-label="Secciones de Más"
+      >
+        {secciones.map(({ nombre, Icon }) => (
+          <button
+            key={nombre}
+            type="button"
+            aria-pressed={seccion === nombre}
+            onClick={() => seleccionar(nombre)}
+          >
+            <Icon size={19} aria-hidden />
+            {nombre}
+          </button>
+        ))}
+      </div>
+      {seccion === "Recibos" ? (
+        <section className="mas-recibos" aria-labelledby="titulo-recibos">
+          <div className="mas-encabezado">
+            <h2 id="titulo-recibos">Historial de recibos</h2>
+            <small>{persistente ? "Desarrollo" : "Simulación"}</small>
+          </div>
+          <label className="mas-busqueda">
+            <span>Buscar recibo</span>
+            <div>
+              <Search size={20} aria-hidden />
+              <input
+                type="search"
+                placeholder="Nombre o número de recibo"
+                value={consulta}
+                onChange={(e) => escribir(e.target.value)}
+              />
+            </div>
+          </label>
+          <div
+            className="mas-filtros"
+            role="group"
+            aria-label="Estado del recibo"
+          >
+            {estados.map((e) => (
+              <button
+                key={e}
+                aria-pressed={estado === e}
+                onClick={() => filtrar(e)}
+              >
+                {e === "Registrados" && !persistente ? "Simulados" : e}{" "}
+                <span>{cantidades[e]}</span>
+              </button>
+            ))}
+          </div>
+          <p className="mas-conteo" role="status">
+            {visibles.length} {visibles.length === 1 ? "recibo" : "recibos"}
+          </p>
+          {visibles.length ? (
+            <div className="mas-lista-recibos">
+              {visibles.map((r) => (
+                <Comprobante
+                  key={r.numero}
+                  r={r}
+                  persistente={persistente}
+                  rol={rol}
+                  revertir={(motivo) => revertir(r, motivo)}
+                />
+              ))}
+            </div>
+          ) : (
+            <div className="mas-vacio">
+              <ReceiptText size={28} aria-hidden />
+              <h3>
+                {recibos.length ? "Sin resultados" : "Aún no hay recibos"}
+              </h3>
+              <p>
+                {recibos.length
+                  ? "Prueba con otro nombre, número o estado."
+                  : "Los cobros registrados aparecerán aquí."}
+              </p>
+              {recibos.length > 0 && (
+                <Button
+                  variant="outline"
+                  onClick={() => {
+                    escribir("");
+                    filtrar("Todos");
+                  }}
+                >
+                  Limpiar filtros
+                </Button>
+              )}
+            </div>
+          )}
+        </section>
+      ) : seccion === "Tarifas" ? (
+        rol === "admin" && administracionTarifas ? (
+          <AdministracionTarifas
+            tarifas={administracionTarifas.historial}
+            hoy={administracionTarifas.hoy}
+          />
+        ) : (
+          <section
+            className="caja tarifas"
+            aria-labelledby="titulo-tarifa-consulta"
+          >
+            <h2 id="titulo-tarifa-consulta">Tarifa de anualidad</h2>
+            <div className="tarifas-cabecera">
+              <p>Valor vigente por punto</p>
+              <strong>{cop(tarifaVigente ?? 0)}</strong>
+            </div>
+            <p className="pista">
+              El administrador puede registrar cambios de tarifa.
+            </p>
+          </section>
+        )
+      ) : (
+        <section className="mas-cuenta" aria-labelledby="titulo-cuenta">
+          <h2 id="titulo-cuenta">Mi cuenta</h2>
+          <div className="caja mas-perfil">
+            <div className="mas-identidad">
+              <span className="mas-icono">
+                <CircleUserRound size={25} aria-hidden />
+              </span>
+              <div>
+                <b>{roles[rol]}</b>
+                <small>{perfil ? "Sesión activa" : "Rol de prueba"}</small>
+              </div>
+            </div>
+            {perfil ? (
+              <form action={salir}>
+                <Button type="submit" variant="outline" className="w-full">
+                  <LogOut size={19} aria-hidden />
+                  Cerrar sesión
+                </Button>
+              </form>
+            ) : (
+              <label>
+                Rol de prueba
+                <select
+                  value={rol}
+                  onChange={(e) => asignar(e.target.value as Rol)}
+                >
+                  {(Object.keys(roles) as Rol[]).map((r) => (
+                    <option value={r} key={r}>
+                      {roles[r]}
+                    </option>
+                  ))}
+                </select>
+              </label>
+            )}
+          </div>
+          <details className="ayuda mas-ayuda">
+            <summary>
+              Ayuda y funcionamiento <ChevronDown size={20} aria-hidden />
+            </summary>
+            <div>
+              <h3>Sobre esta versión</h3>
+              <p>
+                {persistente
+                  ? "Entorno de desarrollo con datos ficticios. Los recibos de prueba se conservan en Appwrite Dev."
+                  : "Explora el padrón ficticio y selecciona cuotas para practicar. La simulación se borra al recargar la página."}{" "}
+                No ingreses datos personales.
+              </p>
+              <h3>Cómo leer la ficha</h3>
+              <p>
+                «Sin información» indica que falta evidencia. «No aplica» indica
+                que el punto no tenía obligación ese año. Ninguno se suma al
+                total pendiente.
+              </p>
+            </div>
+          </details>
+        </section>
+      )}
+    </section>
+  );
+}

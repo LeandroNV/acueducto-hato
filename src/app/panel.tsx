@@ -1,12 +1,11 @@
 "use client";
 import { Asistente } from "@/components/asistente";
 import { Paisaje } from "@/components/paisaje";
-import { salir } from "@/features/acceso/acciones";
+import { Mas } from "./mas";
 
 import { AsistenteCargo } from "@/features/pagos/asistente-cargo";
-import { AdministracionTarifas } from "@/features/pagos/administracion-tarifas-ui";
 import type { TarifaRegistrada } from "@/features/pagos/administracion-tarifas";
-import { Caja, Comprobante } from "@/features/pagos/caja";
+import { Caja } from "@/features/pagos/caja";
 import {
   anular,
   anula,
@@ -285,70 +284,22 @@ export default function Panel({
           {vista === "Inicio" ? "Resumen del acueducto" : vista}
         </h1>
         {vista === "Más" ? (
-          <section className="mas">
-            <div className="preferencias">
-              {perfil ? (
-                <form action={salir} className="caja">
-                  <b>Sesión de {perfil}</b>
-                  <Button type="submit">Cerrar sesión</Button>
-                </form>
-              ) : (
-                <div className="caja">
-                  <label>
-                    Rol de prueba
-                    <select
-                      value={rol}
-                      onChange={(e) => asignar(e.target.value as Rol)}
-                    >
-                      <option value="tesorero">Tesorero</option>
-                      <option value="contador">Contador</option>
-                      <option value="admin">Administrador</option>
-                      <option value="consulta">Consulta</option>
-                    </select>
-                  </label>
-                </div>
-              )}
-              <details className="ayuda">
-                <summary>Ayuda de la demo</summary> <h2>Sobre esta versión</h2>
-                <p>
-                  Explora el padrón ficticio y selecciona cuotas para practicar.
-                  No ingreses datos personales. La simulación se borra al
-                  recargar la página.
-                </p>
-                <h2>Cómo leer la ficha</h2>
-                <p>
-                  «Sin información» indica que falta evidencia. «No aplica»
-                  indica que el punto no tenía obligación ese año. Ninguno se
-                  suma al total pendiente.
-                </p>
-              </details>
-            </div>
-            {rol === "admin" && administracionTarifas && (
-              <AdministracionTarifas
-                tarifas={administracionTarifas.historial}
-                hoy={administracionTarifas.hoy}
-              />
-            )}
-            <div className="historial">
-              <h2>{persistente ? "Recibos de Dev" : "Recibos de prueba"}</h2>
-              {!recibos.length && <p>Aún no hay recibos.</p>}
-              {recibos.map((r) => (
-                <Comprobante
-                  key={r.numero}
-                  r={r}
-                  persistente={persistente}
-                  rol={rol}
-                  revertir={(motivo) =>
-                    guardar(
-                      recibos.map((x) =>
-                        x === r ? anular(x, rol, motivo, new Date()) : x,
-                      ),
-                    )
-                  }
-                />
-              ))}
-            </div>{" "}
-          </section>
+          <Mas
+            perfil={perfil}
+            rol={rol}
+            recibos={recibos}
+            persistente={persistente}
+            tarifaVigente={tarifaVigente}
+            administracionTarifas={administracionTarifas}
+            asignar={asignar}
+            revertir={(r, motivo) =>
+              guardar(
+                recibos.map((x) =>
+                  x === r ? anular(x, rol, motivo, new Date()) : x,
+                ),
+              )
+            }
+          />
         ) : (
           <>
             {vista === "Inicio" ? (

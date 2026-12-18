@@ -1,3 +1,4 @@
+import { ChevronDown, ReceiptText } from "lucide-react";
 import { Asistente } from "@/components/asistente";
 import { confirmarAnulacion, confirmarCobro } from "./acciones";
 import { useRef, useState } from "react";
@@ -342,6 +343,11 @@ export function Caja({
     </Asistente>
   );
 }
+const fechaRecibo = (iso: string) =>
+  new Intl.DateTimeFormat("es-CO", {
+    timeZone: "America/Bogota",
+    dateStyle: "medium",
+  }).format(new Date(iso));
 const cuando = (iso: string) =>
   new Date(iso).toLocaleString("es-CO", { timeZone: "America/Bogota" });
 export function Comprobante({
@@ -404,127 +410,143 @@ export function Comprobante({
     }
   }
   return (
-    <article className="caja recibo">
-      <div className="recibo-top">
-        <h3>Recibo {r.numero}</h3>
-        <span className="estado" data-estado={r.reverso ? "Anulado" : "Pagado"}>
-          {r.reverso ? "Anulado" : persistente ? "Registrado" : "Simulado"}
-        </span>
-      </div>
-      <div>
-        <b>{r.nombre}</b>
-        <small>
-          {cuando(r.fecha)} · {r.rol} · {r.metodo}
-        </small>
-      </div>
-      <div className="recibo-top">
-        Abono <strong>{cop(r.aplicado)}</strong>
-      </div>
-      <details>
-        <summary>Ver distribución y vueltas</summary>
-        <div className="detalle">
-          {r.lineas.map((l) => (
-            <p key={claveCuota(l)}>
-              {nombreCuota(l)}
-              <b>{cop(l.abono)}</b>
+    <article className="recibo-compacto">
+      <details name="historial-recibos" className="recibo-desplegable">
+        <summary className="recibo-fila">
+          <span className="recibo-icono">
+            <ReceiptText size={22} aria-hidden />
+          </span>
+          <span className="recibo-identidad">
+            <b>{r.nombre}</b>
+            <small>Recibo {r.numero}</small>
+            <small>{fechaRecibo(r.fecha)}</small>
+          </span>
+          <span className="recibo-importe">
+            <strong>{cop(r.aplicado)}</strong>
+            <span
+              className="estado"
+              data-estado={r.reverso ? "Anulado" : "Pagado"}
+            >
+              {r.reverso ? "Anulado" : persistente ? "Registrado" : "Simulado"}
+            </span>
+          </span>
+          <ChevronDown className="recibo-chevron" size={20} aria-hidden />
+        </summary>
+        <div className="recibo-contenido">
+          <div className="recibo-meta">
+            <span>
+              Operador <b>{r.rol}</b>
+            </span>
+            <span>
+              Método <b>{r.metodo}</b>
+            </span>
+          </div>
+          <p className="recibo-fecha-completa">{cuando(r.fecha)}</p>
+          <h3>Distribución del abono</h3>
+          <div className="detalle">
+            {r.lineas.map((l) => (
+              <p key={claveCuota(l)}>
+                {nombreCuota(l)}
+                <b>{cop(l.abono)}</b>
+              </p>
+            ))}
+          </div>
+          <div className="balance">
+            <p>
+              Recibido<b>{cop(r.recibido)}</b>
             </p>
-          ))}
-        </div>
-        <div className="balance">
-          <p>
-            Recibido<b>{cop(r.recibido)}</b>
-          </p>
-          <p>
-            Vueltas<b>{cop(r.vueltas)}</b>
-          </p>
-          <p>
-            Saldo a favor<b>{cop(r.credito)}</b>
-          </p>
+            <p>
+              Vueltas<b>{cop(r.vueltas)}</b>
+            </p>
+            <p>
+              Saldo a favor<b>{cop(r.credito)}</b>
+            </p>
+          </div>
+          {r.reverso ? (
+            <p className="motivo">
+              Anulado por {r.reverso.rol} el {cuando(r.reverso.fecha)}. Motivo
+              de anulación: {r.reverso.motivo}
+            </p>
+          ) : (
+            anula(rol) && (
+              <>
+                <Button variant="outline" onClick={() => cambiar(0)}>
+                  Anular recibo
+                </Button>
+                {paso !== null && (
+                  <Asistente
+                    peligro
+                    nombre={
+                      persistente ? "Anulación en Dev" : "Anulación de prueba"
+                    }
+                    cliente={r.nombre}
+                    pasos={["Motivo", "Revisión"]}
+                    titulos={["¿Por qué lo anulas?", "Confirma la anulación"]}
+                    paso={paso}
+                    anterior={() => {
+                      if (!enviando.current) cambiar(0);
+                    }}
+                    continuar={continuar}
+                    cerrar={cerrar}
+                    invalido={!motivo.trim() || ocupado}
+                    confirmar={ocupado ? "Guardando…" : "Confirmar anulación"}
+                    resumen={
+                      <>
+                        Abono a revertir <b>{cop(r.aplicado)}</b>
+                      </>
+                    }
+                  >
+                    <p className="pista">
+                      Recibo {r.numero} · {r.metodo}
+                    </p>
+                    {paso === 0 ? (
+                      <label className="campo">
+                        Motivo obligatorio
+                        <textarea
+                          rows={3}
+                          maxLength={500}
+                          value={motivo}
+                          onChange={(e) => escribir(e.target.value)}
+                        />
+                      </label>
+                    ) : (
+                      <>
+                        <p className="motivo">
+                          <b>Motivo</b>
+                          <br />
+                          {motivo}
+                        </p>
+                        <div className="detalle">
+                          {r.lineas.map((l) => (
+                            <p key={claveCuota(l)}>
+                              {nombreCuota(l)}
+                              <b>{cop(l.abono)}</b>
+                            </p>
+                          ))}
+                        </div>
+                      </>
+                    )}
+                    <p className="pista">
+                      Las cuotas volverán a quedar pendientes por el importe
+                      abonado.
+                      {r.credito > 0 &&
+                        " Se retirarán " +
+                          cop(r.credito) +
+                          " del saldo a favor."}{" "}
+                      El recibo quedará marcado como anulado.
+                    </p>
+                    {fallo && (
+                      <p className="aviso" role="alert">
+                        {fallo}
+                      </p>
+                    )}
+                  </Asistente>
+                )}
+              </>
+            )
+          )}
         </div>
       </details>
-      {r.reverso ? (
-        <p className="motivo">
-          Anulado por {r.reverso.rol} el {cuando(r.reverso.fecha)}. Motivo de
-          anulación: {r.reverso.motivo}
-        </p>
-      ) : (
-        anula(rol) && (
-          <>
-            <Button variant="outline" onClick={() => cambiar(0)}>
-              Anular recibo
-            </Button>
-            {paso !== null && (
-              <Asistente
-                peligro
-                nombre={
-                  persistente ? "Anulación en Dev" : "Anulación de prueba"
-                }
-                cliente={r.nombre}
-                pasos={["Motivo", "Revisión"]}
-                titulos={["¿Por qué lo anulas?", "Confirma la anulación"]}
-                paso={paso}
-                anterior={() => {
-                  if (!enviando.current) cambiar(0);
-                }}
-                continuar={continuar}
-                cerrar={cerrar}
-                invalido={!motivo.trim() || ocupado}
-                confirmar={ocupado ? "Guardando…" : "Confirmar anulación"}
-                resumen={
-                  <>
-                    Abono a revertir <b>{cop(r.aplicado)}</b>
-                  </>
-                }
-              >
-                <p className="pista">
-                  Recibo {r.numero} · {r.metodo}
-                </p>
-                {paso === 0 ? (
-                  <label className="campo">
-                    Motivo obligatorio
-                    <textarea
-                      rows={3}
-                      maxLength={500}
-                      value={motivo}
-                      onChange={(e) => escribir(e.target.value)}
-                    />
-                  </label>
-                ) : (
-                  <>
-                    <p className="motivo">
-                      <b>Motivo</b>
-                      <br />
-                      {motivo}
-                    </p>
-                    <div className="detalle">
-                      {r.lineas.map((l) => (
-                        <p key={claveCuota(l)}>
-                          {nombreCuota(l)}
-                          <b>{cop(l.abono)}</b>
-                        </p>
-                      ))}
-                    </div>
-                  </>
-                )}
-                <p className="pista">
-                  Las cuotas volverán a quedar pendientes por el importe
-                  abonado.
-                  {r.credito > 0 &&
-                    " Se retirarán " +
-                      cop(r.credito) +
-                      " del saldo a favor."}{" "}
-                  El recibo quedará marcado como anulado.
-                </p>
-                {fallo && (
-                  <p className="aviso" role="alert">
-                    {fallo}
-                  </p>
-                )}
-              </Asistente>
-            )}
-          </>
-        )
-      )}
     </article>
   );
 }

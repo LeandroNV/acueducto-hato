@@ -19,9 +19,18 @@ test("abono, vueltas, cambio de rol y reversión", async ({ page: p }) => {
   ).toBe(true);
 
   await boton("Confirmar simulación").click();
+  await expect(
+    p.getByRole("heading", { name: "Historial de recibos" }),
+  ).toBeVisible();
+  await p.getByRole("searchbox", { name: "Buscar recibo" }).fill("Elena");
+  await expect(p.locator(".recibo-fila")).toHaveCount(1);
+  await p.locator(".recibo-fila").click();
   await expect(boton("Anular recibo")).toHaveCount(0);
+  await boton("Cuenta").click();
   await p.getByLabel("Rol de prueba").selectOption("contador");
   await expect(boton("Cobrar")).toHaveCount(0);
+  await boton("Recibos").click();
+  await p.locator(".recibo-fila").click();
   await boton("Anular recibo").click();
   await expect(boton("Siguiente")).toBeDisabled();
   await p.getByLabel("Motivo obligatorio").fill("Duplicado");
@@ -31,6 +40,12 @@ test("abono, vueltas, cambio de rol y reversión", async ({ page: p }) => {
   await boton("Siguiente").click();
   await boton("Confirmar anulación").click();
   await expect(p.locator("article")).toContainText("Duplicado");
+  await boton("Anulados 1").click();
+  await expect(p.locator("article")).toHaveCount(1);
+  await boton("Simulados 0").click();
+  await expect(p.getByText("Sin resultados")).toBeVisible();
+  await boton("Limpiar filtros").click();
+  await expect(p.locator("article")).toHaveCount(1);
   await boton("Cartera").click();
   await expect(boton(/Elena/)).toContainText("195.000");
 });
