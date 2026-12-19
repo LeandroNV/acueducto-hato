@@ -7,6 +7,7 @@ import {
   ReceiptText,
   Settings2,
   ChevronDown,
+  ChartNoAxesCombined,
 } from "lucide-react";
 import { useEffect, useState, useRef, useTransition } from "react";
 import { consultarRecibosProduccion } from "@/features/pagos/acciones-recibos-produccion";
@@ -21,6 +22,8 @@ import {
 } from "@/features/pagos/administracion-tarifas-ui";
 import type { Recibo, Rol } from "@/features/pagos/dominio";
 import type { TarifaRegistrada } from "@/features/pagos/administracion-tarifas";
+import { consultaRecaudos } from "@/features/pagos/reporte-recaudos";
+import { ReporteRecaudos } from "@/features/pagos/reporte-recaudos-ui";
 
 const estados = ["Todos", "Registrados", "Anulados"] as const;
 const roles: Record<Rol, string> = {
@@ -29,7 +32,7 @@ const roles: Record<Rol, string> = {
   contador: "Contador",
   consulta: "Consulta",
 };
-type Seccion = "Recibos" | "Tarifas" | "Cuenta";
+type Seccion = "Recibos" | "Tarifas" | "Reportes" | "Cuenta";
 
 export function Mas({
   perfil,
@@ -124,10 +127,14 @@ export function Mas({
     };
   }, [produccion, seccion, consulta, estado, cursor, revision]);
   const puedeVerTarifa = tarifaVigente !== undefined;
+  const puedeVerReportes = consultaRecaudos(rol);
   const secciones = [
     { nombre: "Recibos" as const, Icon: ReceiptText },
     ...(puedeVerTarifa
       ? [{ nombre: "Tarifas" as const, Icon: Settings2 }]
+      : []),
+    ...(puedeVerReportes
+      ? [{ nombre: "Reportes" as const, Icon: ChartNoAxesCombined }]
       : []),
     { nombre: "Cuenta" as const, Icon: CircleUserRound },
   ];
@@ -152,7 +159,7 @@ export function Mas({
   return (
     <section className="mas">
       <div
-        className="mas-navegacion"
+        className={`mas-navegacion${secciones.length === 4 ? " mas-navegacion-cuatro" : ""}`}
         role="group"
         aria-label="Secciones de Más"
       >
@@ -311,6 +318,12 @@ export function Mas({
             </div>
           )}
         </section>
+      ) : seccion === "Reportes" && puedeVerReportes ? (
+        <ReporteRecaudos
+          recibos={recibos}
+          persistente={persistente}
+          produccion={produccion}
+        />
       ) : seccion === "Tarifas" ? (
         produccion && rol === "admin" ? (
           <TarifasProduccion />

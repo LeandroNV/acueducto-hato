@@ -14,6 +14,7 @@ import { config, identidad } from "@/features/acceso/sesion";
 import { cacheLife, cacheTag } from "next/cache";
 import { conciliarTarifasProduccion, filaTarifa } from "./tarifas-produccion";
 import type { TarifaRegistrada } from "@/features/pagos/administracion-tarifas";
+import type { OperadoresRecibo } from "@/features/pagos/reporte-recaudos";
 import { proyectoDev, proyectoProduccion } from "@/features/acceso/entorno";
 import type { Recibo } from "@/features/pagos/dominio";
 import {
@@ -228,6 +229,12 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
           }))
       )
         throw Error("El libro operativo no concilia con su auditoría");
+      const operadores: OperadoresRecibo = {};
+      for (const m of movimientos) {
+        if (m.tipo === "cobro")
+          operadores[m.recibo.numero] = { cobro: m.actor_id };
+        else operadores[m.recibo.numero].anulacion = m.actor_id;
+      }
       return {
         operaciones,
         movimientos,
@@ -236,6 +243,7 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
         eventosPadron: padron.map((p) => p.evento),
         puntosAplicados,
         tarifas,
+        operadores,
       };
     } catch (e) {
       const despues = await ultimaRevision(lectura);
@@ -284,8 +292,22 @@ async function libroPorRevision(
   const ultima = snapshot.operaciones.at(-1);
   if ((ultima?.revision ?? 0) !== revision || (ultima?.$id ?? "") !== id)
     return null;
-  const { recibos, cargos, eventosPadron, puntosAplicados, tarifas } = snapshot;
-  return { recibos, cargos, eventosPadron, puntosAplicados, tarifas };
+  const {
+    recibos,
+    cargos,
+    eventosPadron,
+    puntosAplicados,
+    tarifas,
+    operadores,
+  } = snapshot;
+  return {
+    recibos,
+    cargos,
+    eventosPadron,
+    puntosAplicados,
+    tarifas,
+    operadores,
+  };
 }
 
 export async function leerCaja() {
@@ -297,13 +319,21 @@ export async function leerCaja() {
   const snapshot =
     (await libroPorRevision(proyecto, ultima.revision, ultima.$id)) ??
     (await leerSnapshot(lectura));
-  const { recibos, cargos, eventosPadron, puntosAplicados, tarifas } = snapshot;
+  const {
+    recibos,
+    cargos,
+    eventosPadron,
+    puntosAplicados,
+    tarifas,
+    operadores,
+  } = snapshot;
   return {
     recibos: [...recibos].reverse(),
     cargos,
     eventosPadron,
     puntosAplicados,
     tarifas,
+    operadores,
   };
 }
 export class ConflictoCaja extends Error {}

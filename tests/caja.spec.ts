@@ -46,6 +46,28 @@ test("abono, vueltas, cambio de rol y reversión", async ({ page: p }) => {
   await expect(p.getByText("Sin resultados")).toBeVisible();
   await boton("Limpiar filtros").click();
   await expect(p.locator("article")).toHaveCount(1);
+  await boton("Reportes").click();
+  await expect(
+    p.getByRole("heading", { name: "Recaudos y movimientos" }),
+  ).toBeVisible();
+  await expect(p.locator(".reporte-neto")).toContainText("$ 0");
+  await expect(p.locator(".reporte-neto")).toContainText(
+    "1 cobro · 1 anulación",
+  );
+  await expect(p.locator(".reporte-movimiento")).toHaveCount(2);
+  await p
+    .getByRole("combobox", { name: "Movimiento", exact: true })
+    .selectOption("Anulaciones");
+  await boton("Aplicar filtros").click();
+  await expect(p.locator(".reporte-movimiento")).toHaveCount(1);
+  await expect(p.locator(".reporte-neto")).toContainText("100.000");
+  expect(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBe(true);
+  const exportacion = await p.request.get(
+    "/reportes/recaudos?desde=2026-01-01&hasta=2026-12-31&metodo=Todos&tipo=Todos",
+  );
+  expect(exportacion.status()).toBe(403);
   await boton("Cartera").click();
   await expect(boton(/Elena/)).toContainText("195.000");
 });

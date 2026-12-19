@@ -32,3 +32,7 @@ Solo el administrador autenticado puede dar de alta titulares y corregir su iden
 ## Gestión de puntos
 
 Solo el administrador autenticado puede incorporar, retirar o traspasar puntos. La incorporación genera automáticamente una matrícula de $1.000.000 y la primera anualidad el año calendario siguiente. El retiro exige motivo y conserva todas las obligaciones hasta el año del retiro inclusive, incluida la matrícula. El traspaso exige motivo y un titular de destino; se permite con deuda. El nuevo titular asume las obligaciones y abonos del punto, mientras que los recibos conservan su titular original. El saldo a favor personal se conserva con el titular que lo generó. No se cobra una nueva matrícula por un traspaso.
+
+## Reporte de recaudos y movimientos
+
+Administrador, contador y tesorero pueden consultar y exportar el reporte del libro operativo. El rol consulta no tiene acceso a este reporte financiero. Se filtra por intervalo inclusivo de fechas locales de Bogotá, método de pago y tipo de movimiento. Un cobro registra como recaudo el dinero recibido menos las vueltas, equivalente a los abonos más el crédito generado. La anulación se refleja como reverso contable en su propia fecha, incluso si el cobro pertenece a otro período. El reverso no prueba por sí solo una devolución de dinero. El neto del período es la suma de cobros y reversos. Los pagos históricos de apertura no generan movimientos de caja con fechas inventadas y quedan fuera de este informe operativo.
