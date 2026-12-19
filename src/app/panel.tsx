@@ -508,7 +508,11 @@ export default function Panel({
         </nav>
       </aside>
       <main className="columna-principal">
-        <h1 tabIndex={-1} ref={titulo}>
+        <h1
+          tabIndex={-1}
+          ref={titulo}
+          className={vista === "Más" ? "sr-only" : undefined}
+        >
           {vista === "Inicio" ? "Resumen del acueducto" : vista}
         </h1>
         {produccion && !cajaProduccion && vista !== "Más" && (

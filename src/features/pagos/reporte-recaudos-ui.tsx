@@ -27,11 +27,9 @@ const fechaLocal = new Intl.DateTimeFormat("es-CO", {
 export function ReporteRecaudos({
   recibos,
   persistente,
-  produccion,
 }: {
   recibos: Recibo[];
   persistente: boolean;
-  produccion: boolean;
 }) {
   const [borrador, editar] = useState(filtrosMes);
   const [filtros, aplicar] = useState<FiltrosRecaudos>(borrador);
@@ -100,16 +98,6 @@ export function ReporteRecaudos({
   const t = informe?.totales;
   return (
     <section className="reporte-recaudos" aria-labelledby="titulo-reporte">
-      <div className="mas-encabezado">
-        <h2 id="titulo-reporte">Recaudos y movimientos</h2>
-        <small>
-          {produccion
-            ? "Producción"
-            : persistente
-              ? "Desarrollo"
-              : "Simulación"}
-        </small>
-      </div>
       <form
         className="caja reporte-filtros"
         onSubmit={(e) => {
@@ -195,13 +183,11 @@ export function ReporteRecaudos({
           </p>
         )}
       </form>
-      <p className="pista" role="status">
-        {cargando
-          ? "Consultando movimientos…"
-          : informe
-            ? `${informe.resultados} ${informe.resultados === 1 ? "movimiento" : "movimientos"}`
-            : "Consulta no disponible"}
-      </p>
+      {cargando && (
+        <p className="reporte-estado" role="status">
+          Consultando movimientos…
+        </p>
+      )}
       {error && (
         <div role="alert" className="aviso">
           {error}{" "}
@@ -248,7 +234,13 @@ export function ReporteRecaudos({
             ))}
           </section>
           <section aria-labelledby="titulo-movimientos">
-            <h3 id="titulo-movimientos">Movimientos del período</h3>
+            <div className="reporte-lista-cabecera">
+              <h3 id="titulo-movimientos">Movimientos del período</h3>
+              <span role="status">
+                {informe.resultados}{" "}
+                {informe.resultados === 1 ? "movimiento" : "movimientos"}
+              </span>
+            </div>
             {informe.movimientos.length ? (
               <div className="mas-lista-recibos" aria-busy={cargando}>
                 {informe.movimientos.map((m) => (
@@ -277,6 +269,7 @@ export function ReporteRecaudos({
                       <ChevronDown size={18} aria-hidden />
                     </summary>
                     <div className="reporte-detalle">
+                      <h4>Detalle del movimiento</h4>
                       <p>
                         {m.metodo} · {m.rol}
                       </p>

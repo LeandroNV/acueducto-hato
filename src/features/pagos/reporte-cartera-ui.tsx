@@ -19,11 +19,9 @@ import { descargarReporte } from "./descargar-reporte";
 export function ReporteCartera({
   titulares,
   persistente,
-  produccion,
 }: {
   titulares: Titular[];
   persistente: boolean;
-  produccion: boolean;
 }) {
   const [borrador, editar] = useState(filtrosInicialesCartera);
   const [filtros, aplicar] = useState<FiltrosCartera>(filtrosInicialesCartera);
@@ -94,16 +92,6 @@ export function ReporteCartera({
       className="reporte-recaudos"
       aria-labelledby="titulo-cartera-reporte"
     >
-      <div className="mas-encabezado">
-        <h2 id="titulo-cartera-reporte">Cartera y morosidad</h2>
-        <small>
-          {produccion
-            ? "Producción"
-            : persistente
-              ? "Desarrollo"
-              : "Simulación"}
-        </small>
-      </div>
       <form
         className="caja reporte-filtros"
         onSubmit={(e) => {
@@ -194,13 +182,11 @@ export function ReporteCartera({
           </p>
         )}
       </form>
-      <p className="pista" role="status">
-        {cargando
-          ? "Consultando cartera…"
-          : informe
-            ? `${informe.total.titulares} ${informe.total.titulares === 1 ? "titular" : "titulares"} con saldo en el filtro`
-            : "Consulta no disponible"}
-      </p>
+      {cargando && (
+        <p className="reporte-estado" role="status">
+          Consultando cartera…
+        </p>
+      )}
       {error && (
         <div role="alert" className="aviso">
           {error}{" "}
@@ -257,7 +243,13 @@ export function ReporteCartera({
             )}
           </section>
           <section aria-labelledby="deudores-reporte">
-            <h3 id="deudores-reporte">Titulares con deuda</h3>
+            <div className="reporte-lista-cabecera">
+              <h3 id="deudores-reporte">Titulares con deuda</h3>
+              <span role="status">
+                {informe.total.titulares}{" "}
+                {informe.total.titulares === 1 ? "titular" : "titulares"}
+              </span>
+            </div>
             {informe.titulares.length ? (
               <div className="mas-lista-recibos" aria-busy={cargando}>
                 {informe.titulares.map((t) => (
@@ -286,6 +278,7 @@ export function ReporteCartera({
                       <ChevronDown size={18} aria-hidden />
                     </summary>
                     <div className="reporte-detalle">
+                      <h4>Obligaciones pendientes</h4>
                       {t.obligaciones.map((r, i) => (
                         <div key={i} className="cartera-obligacion">
                           <p>
@@ -296,11 +289,16 @@ export function ReporteCartera({
                             <b>{cop(r.saldo)}</b>
                           </p>
                           <small>
-                            {r.vencimiento === "Vencidos"
-                              ? "Vencida"
-                              : r.vencimiento === "No vencidos"
-                                ? "No vencida"
-                                : "Sin fecha definida"}
+                            <span
+                              className="cartera-vencimiento"
+                              data-vencido={r.vencimiento === "Vencidos"}
+                            >
+                              {r.vencimiento === "Vencidos"
+                                ? "Vencida"
+                                : r.vencimiento === "No vencidos"
+                                  ? "No vencida"
+                                  : "Sin fecha definida"}
+                            </span>
                             {r.abonado > 0
                               ? ` · Abonado ${cop(r.abonado)}`
                               : ""}

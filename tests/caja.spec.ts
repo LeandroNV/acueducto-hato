@@ -68,7 +68,9 @@ test("abono, vueltas, cambio de rol y reversión", async ({ page: p }) => {
     "/reportes/recaudos?desde=2026-01-01&hasta=2026-12-31&metodo=Todos&tipo=Todos",
   );
   expect(exportacion.status()).toBe(403);
-  await boton("Cartera y morosidad").click();
+  await p
+    .getByRole("combobox", { name: "Tipo de reporte" })
+    .selectOption("Cartera");
   await expect(
     p.getByRole("heading", { name: "Cartera y morosidad" }),
   ).toBeVisible();
@@ -82,6 +84,13 @@ test("abono, vueltas, cambio de rol y reversión", async ({ page: p }) => {
     .selectOption("Vencidos");
   await boton("Aplicar filtros").click();
   await expect(p.locator(".reporte-neto")).toContainText("130.000");
+  const detalleCartera = p.locator(".reporte-movimiento summary");
+  await detalleCartera.focus();
+  await detalleCartera.press("Enter");
+  await expect(p.getByRole("heading", { name: "Obligaciones pendientes" })).toBeVisible();
+  await expect(p.locator(".cartera-vencimiento").first()).toHaveText("Vencida");
+  await detalleCartera.press("Enter");
+  await expect(p.getByRole("heading", { name: "Obligaciones pendientes" })).toBeHidden();
   const carteraExcel = await p.request.post("/reportes/cartera", {
     data: {
       busqueda: "",

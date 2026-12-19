@@ -326,36 +326,35 @@ export function Mas({
         </section>
       ) : seccion === "Reportes" && puedeVerReportes ? (
         <>
-          <div
-            className="mas-navegacion"
-            role="group"
-            aria-label="Tipo de reporte"
-          >
-            <button
-              aria-pressed={reporte === "Recaudos"}
-              onClick={() => seleccionarReporte("Recaudos")}
+          <div className="reporte-cabecera">
+            <h2
+              id={
+                reporte === "Recaudos"
+                  ? "titulo-reporte"
+                  : "titulo-cartera-reporte"
+              }
             >
-              Recaudos
-            </button>
-            <button
-              aria-pressed={reporte === "Cartera"}
-              onClick={() => seleccionarReporte("Cartera")}
-            >
-              Cartera y morosidad
-            </button>
+              {reporte === "Recaudos"
+                ? "Recaudos y movimientos"
+                : "Cartera y morosidad"}
+            </h2>
+            <label className="reporte-selector">
+              <span>Tipo de reporte</span>
+              <select
+                value={reporte}
+                onChange={(e) =>
+                  seleccionarReporte(e.target.value as typeof reporte)
+                }
+              >
+                <option value="Recaudos">Recaudos</option>
+                <option value="Cartera">Cartera y morosidad</option>
+              </select>
+            </label>
           </div>
           {reporte === "Recaudos" ? (
-            <ReporteRecaudos
-              recibos={recibos}
-              persistente={persistente}
-              produccion={produccion}
-            />
+            <ReporteRecaudos recibos={recibos} persistente={persistente} />
           ) : (
-            <ReporteCartera
-              titulares={titulares}
-              persistente={persistente}
-              produccion={produccion}
-            />
+            <ReporteCartera titulares={titulares} persistente={persistente} />
           )}
         </>
       ) : seccion === "Tarifas" ? (
