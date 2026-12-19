@@ -521,6 +521,7 @@ export default function Panel({
             perfil={perfil}
             rol={rol}
             recibos={recibos}
+            titulares={datos}
             produccion={!!produccion}
             cajaProduccion={cajaProduccion}
             persistente={persistente}

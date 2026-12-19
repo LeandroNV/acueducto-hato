@@ -197,7 +197,7 @@ export async function leerPadronActual(eventos: EventoPadron[]) {
   );
 }
 
-export async function leerCatalogoProduccion() {
+export async function leerCarteraProduccion() {
   await autorizar();
   const [
     { ts, ps, cs, corte },
@@ -218,27 +218,30 @@ export async function leerCatalogoProduccion() {
   const actuales = new Set(actual.titulares.map((t) => t.id));
   if (recibos.some((r) => !actuales.has(r.id)))
     throw Error("Recibo sin titular del padrón");
-  return catalogoDirectorio(
-    actual.titulares.map((t) => {
-      const propios = actual.periodos.filter((p) => p.titular_id === t.id);
-      return aplicarProduccion(
-        baseTitularHistorico(
-          t,
-          propios,
-          propios
-            .filter((p) => !p.traspasado)
-            .flatMap((p) => porPunto.get(p.id) ?? []),
-          dia,
-          valor,
-          corte,
-        ),
-        recibos,
-        cargos,
-        puntosAplicados,
-      );
-    }),
-    valor,
-  );
+  const titularesActuales = actual.titulares.map((t) => {
+    const propios = actual.periodos.filter((p) => p.titular_id === t.id);
+    return aplicarProduccion(
+      baseTitularHistorico(
+        t,
+        propios,
+        propios
+          .filter((p) => !p.traspasado)
+          .flatMap((p) => porPunto.get(p.id) ?? []),
+        dia,
+        valor,
+        corte,
+      ),
+      recibos,
+      cargos,
+      puntosAplicados,
+    );
+  });
+  return { titulares: titularesActuales, tarifa: valor, dia };
+}
+
+export async function leerCatalogoProduccion() {
+  const { titulares, tarifa } = await leerCarteraProduccion();
+  return catalogoDirectorio(titulares, tarifa);
 }
 
 export async function leerBaseTitularProduccion(

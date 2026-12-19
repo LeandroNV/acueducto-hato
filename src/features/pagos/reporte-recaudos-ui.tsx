@@ -6,6 +6,7 @@ import { Button } from "@/components/ui/button";
 import { cop } from "../titulares/dominio";
 import type { Recibo } from "./dominio";
 import { consultarReporteRecaudos } from "./acciones-reportes";
+import { descargarReporte } from "./descargar-reporte";
 import {
   filtrosMes,
   filtrosRecaudos,
@@ -83,17 +84,11 @@ export function ReporteRecaudos({
     exportar(true);
     indicarErrorExportacion("");
     try {
-      const r = await fetch(
-        `/reportes/recaudos?${new URLSearchParams(filtros)}`,
-        { cache: "no-store" },
+      await descargarReporte(
+        "/reportes/recaudos",
+        filtros,
+        `recaudos-${filtros.desde}-${filtros.hasta}.xlsx`,
       );
-      if (!r.ok) throw Error("Descarga no disponible");
-      const url = URL.createObjectURL(await r.blob());
-      const enlace = document.createElement("a");
-      enlace.href = url;
-      enlace.download = `recaudos-${filtros.desde}-${filtros.hasta}.xlsx`;
-      enlace.click();
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
     } catch {
       indicarErrorExportacion(
         "No se pudo descargar el archivo. Inténtalo de nuevo.",

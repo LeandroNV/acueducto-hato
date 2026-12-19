@@ -68,6 +68,32 @@ test("abono, vueltas, cambio de rol y reversión", async ({ page: p }) => {
     "/reportes/recaudos?desde=2026-01-01&hasta=2026-12-31&metodo=Todos&tipo=Todos",
   );
   expect(exportacion.status()).toBe(403);
-  await boton("Cartera").click();
+  await boton("Cartera y morosidad").click();
+  await expect(
+    p.getByRole("heading", { name: "Cartera y morosidad" }),
+  ).toBeVisible();
+  await expect(p.locator(".reporte-neto")).toContainText("390.000");
+  await p.getByRole("searchbox", { name: "Buscar titular" }).fill("Elena");
+  await boton("Aplicar filtros").click();
+  await expect(p.locator(".reporte-neto")).toContainText("195.000");
+  await expect(p.locator(".reporte-movimiento")).toHaveCount(1);
+  await p
+    .getByRole("combobox", { name: "Vencimiento" })
+    .selectOption("Vencidos");
+  await boton("Aplicar filtros").click();
+  await expect(p.locator(".reporte-neto")).toContainText("130.000");
+  const carteraExcel = await p.request.post("/reportes/cartera", {
+    data: {
+      busqueda: "",
+      anio: "Todos",
+      concepto: "Todos",
+      vencimiento: "Todos",
+    },
+  });
+  expect(carteraExcel.status()).toBe(403);
+  expect(
+    await p.evaluate(() => document.documentElement.scrollWidth <= innerWidth),
+  ).toBe(true);
+  await p.getByRole("button", { name: "Cartera", exact: true }).click();
   await expect(boton(/Elena/)).toContainText("195.000");
 });

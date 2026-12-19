@@ -759,6 +759,9 @@ body:has(.acceso) {
 .reporte-detalle .pista { display: block; }
 .reporte-vacio { color: var(--secundario); }
 .reporte-nota { font-size: .85rem; }
+.cartera-obligacion { display: grid; gap: .25rem; padding: .5rem 0; }
+.cartera-obligacion + .cartera-obligacion { border-top: 1px solid var(--linea); }
+.cartera-obligacion small { color: var(--secundario); }
 @media (max-width: 23rem) {
   .reporte-campos { grid-template-columns: minmax(0, 1fr); }
   .reporte-movimiento summary { padding: .7rem; gap: .35rem; }

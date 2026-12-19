@@ -14,7 +14,7 @@ import { consultarRecibosProduccion } from "@/features/pagos/acciones-recibos-pr
 import type { PaginaRecibos } from "@/features/pagos/recibos-produccion";
 import { Button } from "@/components/ui/button";
 import { salir } from "@/features/acceso/acciones";
-import { buscar, cop } from "@/features/titulares/dominio";
+import { buscar, cop, type Titular } from "@/features/titulares/dominio";
 import { Comprobante } from "@/features/pagos/caja";
 import {
   AdministracionTarifas,
@@ -24,6 +24,7 @@ import type { Recibo, Rol } from "@/features/pagos/dominio";
 import type { TarifaRegistrada } from "@/features/pagos/administracion-tarifas";
 import { consultaRecaudos } from "@/features/pagos/reporte-recaudos";
 import { ReporteRecaudos } from "@/features/pagos/reporte-recaudos-ui";
+import { ReporteCartera } from "@/features/pagos/reporte-cartera-ui";
 
 const estados = ["Todos", "Registrados", "Anulados"] as const;
 const roles: Record<Rol, string> = {
@@ -38,6 +39,7 @@ export function Mas({
   perfil,
   rol,
   recibos,
+  titulares,
   persistente,
   produccion = false,
   cajaProduccion = false,
@@ -49,6 +51,7 @@ export function Mas({
   perfil?: Rol;
   rol: Rol;
   recibos: Recibo[];
+  titulares: Titular[];
   persistente: boolean;
   produccion?: boolean;
   cajaProduccion?: boolean;
@@ -58,6 +61,9 @@ export function Mas({
   revertir: (recibo: Recibo, motivo: string) => void;
 }) {
   const [seccion, seleccionar] = useState<Seccion>("Recibos");
+  const [reporte, seleccionarReporte] = useState<"Recaudos" | "Cartera">(
+    "Recaudos",
+  );
   const [consulta, escribir] = useState("");
   const [estado, filtrar] = useState<(typeof estados)[number]>("Todos");
   const [pagina, cargarPagina] = useState<PaginaRecibos>();
@@ -319,11 +325,39 @@ export function Mas({
           )}
         </section>
       ) : seccion === "Reportes" && puedeVerReportes ? (
-        <ReporteRecaudos
-          recibos={recibos}
-          persistente={persistente}
-          produccion={produccion}
-        />
+        <>
+          <div
+            className="mas-navegacion"
+            role="group"
+            aria-label="Tipo de reporte"
+          >
+            <button
+              aria-pressed={reporte === "Recaudos"}
+              onClick={() => seleccionarReporte("Recaudos")}
+            >
+              Recaudos
+            </button>
+            <button
+              aria-pressed={reporte === "Cartera"}
+              onClick={() => seleccionarReporte("Cartera")}
+            >
+              Cartera y morosidad
+            </button>
+          </div>
+          {reporte === "Recaudos" ? (
+            <ReporteRecaudos
+              recibos={recibos}
+              persistente={persistente}
+              produccion={produccion}
+            />
+          ) : (
+            <ReporteCartera
+              titulares={titulares}
+              persistente={persistente}
+              produccion={produccion}
+            />
+          )}
+        </>
       ) : seccion === "Tarifas" ? (
         produccion && rol === "admin" ? (
           <TarifasProduccion />
