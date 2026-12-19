@@ -1,22 +1,27 @@
 "use client";
 
-import { useEffect, useState, useTransition } from "react";
+import { useState } from "react";
 import { Asistente } from "@/components/asistente";
 import type { Titular } from "./dominio";
 import { cop, pendiente } from "./dominio";
 import { matricula } from "../pagos/cargos";
 import { guardarTitular } from "./acciones-gestion";
-import { consultarDirectorioProduccion } from "./acciones-produccion";
-import type { ResumenTitular } from "./directorio-produccion";
+import {
+  filtrarCatalogo,
+  type CatalogoProduccion,
+  type ResumenTitular,
+} from "./directorio-produccion";
 
 type Operacion = "agregar_punto" | "retirar_punto" | "traspasar_punto";
 
 export function AsistentePunto({
   titular,
+  catalogo,
   cerrar,
   confirmado,
 }: {
   titular: Titular;
+  catalogo: CatalogoProduccion;
   cerrar: () => void;
   confirmado: () => void;
 }) {
@@ -25,12 +30,12 @@ export function AsistentePunto({
   const [punto, elegirPunto] = useState("");
   const [motivo, escribirMotivo] = useState("");
   const [busqueda, buscar] = useState("");
-  const [resultados, cargarResultados] = useState<ResumenTitular[]>([]);
+  const resultados = busqueda.trim()
+    ? filtrarCatalogo(catalogo, busqueda, "Todos").filter(
+        (t) => t.id !== titular.id,
+      )
+    : [];
   const [destino, elegirDestino] = useState<ResumenTitular>();
-  const [consultando, consultar] = useState(false);
-  const [transicion, iniciarTransicion] = useTransition();
-  const actualizando = consultando || transicion;
-  const [errorBusqueda, indicarErrorBusqueda] = useState("");
   const [intento, asignarIntento] = useState(() => crypto.randomUUID());
   const [guardando, guardar] = useState(false);
   const [error, indicarError] = useState("");
@@ -55,37 +60,6 @@ export function AsistentePunto({
       year: "numeric",
     }).format(new Date()),
   );
-  useEffect(() => {
-    if (paso !== 1 || !traslado || busqueda.trim().length < 2) return;
-    let vigente = true;
-    const timer = setTimeout(async () => {
-      try {
-        const r = await consultarDirectorioProduccion({
-          busqueda,
-          filtro: "Todos",
-        });
-        if (!vigente) return;
-        iniciarTransicion(() => {
-          if (r.ok)
-            cargarResultados(
-              r.pagina.titulares.filter((t) => t.id !== titular.id),
-            );
-          else indicarErrorBusqueda(r.mensaje);
-          consultar(false);
-        });
-      } catch {
-        if (vigente) {
-          indicarErrorBusqueda("No se pudo consultar. Intenta nuevamente.");
-          consultar(false);
-        }
-      }
-    }, 250);
-    return () => {
-      vigente = false;
-      clearTimeout(timer);
-    };
-  }, [busqueda, paso, traslado, titular.id]);
-
   function cambiarTipo(valor: Operacion) {
     asignarTipo(valor);
     elegirPunto(activos[0]?.id ?? "");
@@ -225,9 +199,6 @@ export function AsistentePunto({
               onChange={(e) => {
                 buscar(e.target.value);
                 elegirDestino(undefined);
-                if (e.target.value.trim().length < 2) cargarResultados([]);
-                indicarErrorBusqueda("");
-                consultar(e.target.value.trim().length >= 2);
                 asignarIntento(crypto.randomUUID());
               }}
             />
@@ -236,16 +207,14 @@ export function AsistentePunto({
             Titular de destino
             <select
               className="w-full min-w-0 rounded-lg border border-slate-500 p-3 font-normal"
-              disabled={actualizando || !!errorBusqueda || !resultados.length}
+              disabled={!resultados.length}
               value={destino?.id ?? ""}
               onChange={(e) => {
                 elegirDestino(resultados.find((t) => t.id === e.target.value));
                 asignarIntento(crypto.randomUUID());
               }}
             >
-              <option value="">
-                {actualizando ? "Consultando…" : "Selecciona un titular"}
-              </option>
+              <option value="">Selecciona un titular</option>
               {resultados.map((t) => (
                 <option value={t.id} key={t.id}>
                   {t.nombre}
@@ -253,17 +222,9 @@ export function AsistentePunto({
               ))}
             </select>
           </label>
-          {errorBusqueda && (
-            <p className="aviso" role="alert">
-              {errorBusqueda}
-            </p>
+          {busqueda.trim() && !resultados.length && (
+            <p className="pista">Sin coincidencias. Prueba otro nombre.</p>
           )}
-          {!actualizando &&
-            busqueda.trim().length >= 2 &&
-            !resultados.length &&
-            !errorBusqueda && (
-              <p className="pista">Sin coincidencias. Prueba otro nombre.</p>
-            )}
         </div>
       )}
       {paso === 1 && !alta && !traslado && (

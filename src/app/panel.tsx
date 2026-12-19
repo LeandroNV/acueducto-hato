@@ -18,13 +18,15 @@ import {
 } from "@/features/pagos/dominio";
 import { useEffect, useState, useRef, useTransition } from "react";
 import {
-  consultarDirectorioProduccion,
+  consultarCatalogoProduccion,
   consultarFichaProduccion,
 } from "@/features/titulares/acciones-produccion";
-import type {
-  DirectorioProduccion,
-  ResumenTitular,
+import {
+  paginaCatalogo,
+  type CatalogoProduccion,
+  type ResumenTitular,
 } from "@/features/titulares/directorio-produccion";
+import { urlConFiltros } from "@/features/titulares/filtros-url";
 import {
   House,
   UsersRound,
@@ -36,6 +38,7 @@ import {
   Waves,
   CircleUserRound,
   ArrowRight,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -243,9 +246,11 @@ export default function Panel({
   administracionTarifas,
   produccion,
   cajaProduccion = false,
+  filtrosIniciales = { busqueda: "", filtro: "Todos" },
 }: {
   datos: Titular[];
-  produccion?: DirectorioProduccion;
+  produccion?: CatalogoProduccion;
+  filtrosIniciales?: { busqueda: string; filtro: Filtro };
   cajaProduccion?: boolean;
   perfil?: Rol;
   recibosPersistentes?: Recibo[];
@@ -258,22 +263,21 @@ export default function Panel({
   const recibos = recibosPersistentes ?? simulados;
   const datos = base.map((t) => aplicar(t, recibos));
   const puedeCobrar = (!produccion || cajaProduccion) && cobra(rol);
-  const [pagina, actualizarPagina] = useState(produccion);
+  const [catalogo, actualizarCatalogo] = useState(produccion);
   const [cursores, guardarCursores] = useState<(string | undefined)[]>([
     undefined,
   ]);
   const [consultando, consultar] = useState(false);
   const [transicion, iniciarTransicion] = useTransition();
-  const debounceBusqueda = useRef(false);
   const actualizando = consultando || transicion;
   const [errorConsulta, indicarErrorConsulta] = useState("");
   const [cargandoFicha, cargarFicha] = useState<string>();
   const [errorFicha, indicarErrorFicha] = useState("");
   const fichaIntento = useRef(0);
-  const consultaInicial = useRef(true);
+  const ultimaConsulta = useRef(0);
   const [reintento, reintentar] = useState(0);
   const [vista, cambiar] = useState<Vista>("Inicio");
-  const [filtro, seleccionarFiltro] = useState<Filtro>("Todos");
+  const [filtro, seleccionarFiltro] = useState<Filtro>(filtrosIniciales.filtro);
   const [detalle, mostrarDetalle] = useState<Titular>();
   const [editorTitular, editarTitular] = useState<{ titular?: Titular }>();
   const [editorPunto, editarPunto] = useState<Titular>();
@@ -283,7 +287,8 @@ export default function Panel({
     actual?: Registro;
   }>();
   const permiteFiltros = vista === "Inicio" || vista === "Titulares";
-  const [q, filtrar] = useState("");
+  const [q, filtrar] = useState(filtrosIniciales.busqueda);
+  const busquedaRef = useRef<HTMLInputElement>(null);
   const [cliente, cobrarA] = useState<Titular>();
   const titulo = useRef<HTMLHeadingElement>(null);
   const directorioRef = useRef<HTMLElement>(null);
@@ -292,25 +297,31 @@ export default function Panel({
     cargarFicha(undefined);
     indicarErrorFicha("");
   }
-  function prepararConsulta() {
-    debounceBusqueda.current = false;
-    cancelarFicha();
-    if (produccion) {
-      consultar(true);
-      indicarErrorConsulta("");
-    }
+  function refrescarCatalogo() {
+    if (!produccion) return;
+    consultar(true);
+    indicarErrorConsulta("");
+    reintentar((n) => n + 1);
+  }
+  function sincronizarURL(busqueda: string, estado: Filtro) {
+    window.history.replaceState(
+      null,
+      "",
+      urlConFiltros(new URL(window.location.href), busqueda, estado),
+    );
   }
   function cambiarBusqueda(valor: string) {
-    prepararConsulta();
-    debounceBusqueda.current = true;
+    cancelarFicha();
     filtrar(valor);
     guardarCursores([undefined]);
+    sincronizarURL(valor, filtro);
   }
   function cambiarFiltro(valor: Filtro) {
     if (valor === filtro) return;
-    prepararConsulta();
+    cancelarFicha();
     seleccionarFiltro(valor);
     guardarCursores([undefined]);
+    sincronizarURL(q, valor);
   }
   function ir(v: Vista, t?: Titular) {
     if (t && v !== "Cobrar") {
@@ -322,57 +333,78 @@ export default function Panel({
       return;
     }
     if (v !== vista) {
-      prepararConsulta();
-      filtrar("");
-      seleccionarFiltro("Todos");
+      cancelarFicha();
       guardarCursores([undefined]);
-      if (v === "Más") consultar(false);
+      const conservaFiltros =
+        (vista === "Inicio" || vista === "Titulares") &&
+        (v === "Inicio" || v === "Titulares");
+      if (!conservaFiltros) {
+        filtrar("");
+        seleccionarFiltro("Todos");
+        sincronizarURL("", "Todos");
+      }
+      if (vista === "Más" && v !== "Más") refrescarCatalogo();
     }
     cambiar(v);
-
     requestAnimationFrame(() => {
       window.scrollTo(0, 0);
       titulo.current?.focus();
     });
   }
   const cursor = cursores.at(-1);
+  const filtroActivo =
+    vista === "Cartera" || vista === "Cobrar" ? "Pendientes" : filtro;
+  const pagina =
+    catalogo &&
+    paginaCatalogo(catalogo, { busqueda: q, filtro: filtroActivo, cursor });
   useEffect(() => {
-    if (!produccion || vista === "Más") return;
-    if (consultaInicial.current) {
-      consultaInicial.current = false;
-      return;
-    }
+    if (!produccion || reintento === 0) return;
     let cancelada = false;
-    const demora = debounceBusqueda.current ? 250 : 0;
-    debounceBusqueda.current = false;
-    const espera = setTimeout(async () => {
-      try {
-        const r = await consultarDirectorioProduccion({
-          busqueda: q,
-          filtro:
-            vista === "Cartera" || vista === "Cobrar" ? "Pendientes" : filtro,
-          cursor,
-        });
+    consultarCatalogoProduccion()
+      .then((r) => {
         if (cancelada) return;
         iniciarTransicion(() => {
-          if (r.ok) actualizarPagina(r.pagina);
-          else indicarErrorConsulta(r.mensaje);
+          if (r.ok) {
+            actualizarCatalogo(r.catalogo);
+            guardarCursores([undefined]);
+            ultimaConsulta.current = Date.now();
+          } else indicarErrorConsulta(r.mensaje);
           consultar(false);
         });
-      } catch {
+      })
+      .catch(() => {
         if (!cancelada) {
           indicarErrorConsulta(
             "No se pudo consultar el directorio. Inténtalo de nuevo.",
           );
           consultar(false);
         }
-      }
-    }, demora);
+      });
     return () => {
       cancelada = true;
-      clearTimeout(espera);
     };
-  }, [produccion, q, filtro, vista, cursor, reintento]);
+  }, [produccion, reintento]);
+  useEffect(() => {
+    if (!produccion) return;
+    ultimaConsulta.current = Date.now();
+    function alVolver() {
+      if (
+        document.visibilityState !== "visible" ||
+        Date.now() - ultimaConsulta.current < 30000
+      )
+        return;
+      ultimaConsulta.current = Date.now();
+      consultar(true);
+      indicarErrorConsulta("");
+      reintentar((n) => n + 1);
+    }
+    window.addEventListener("focus", alVolver);
+    document.addEventListener("visibilitychange", alVolver);
+    return () => {
+      window.removeEventListener("focus", alVolver);
+      document.removeEventListener("visibilitychange", alVolver);
+    };
+  }, [produccion]);
   async function abrirTitular(id: string) {
     if (!produccion) {
       const titular = datos.find((t) => t.id === id);
@@ -396,7 +428,7 @@ export default function Panel({
   }
   function cambiarPagina(siguiente: boolean) {
     if (siguiente && !pagina?.siguiente) return;
-    prepararConsulta();
+    cancelarFicha();
     guardarCursores((prev) =>
       siguiente ? [...prev, pagina?.siguiente] : prev.slice(0, -1),
     );
@@ -573,12 +605,26 @@ export default function Panel({
                   <Search aria-hidden />
                   <input
                     type="search"
+                    ref={busquedaRef}
                     id="busqueda"
                     placeholder="Buscar por nombre o cédula"
                     value={q}
                     maxLength={160}
                     onChange={(e) => cambiarBusqueda(e.target.value)}
                   />
+                  {q && (
+                    <button
+                      type="button"
+                      className="limpiar-busqueda"
+                      aria-label="Limpiar búsqueda"
+                      onClick={() => {
+                        cambiarBusqueda("");
+                        busquedaRef.current?.focus();
+                      }}
+                    >
+                      <X size={20} aria-hidden />
+                    </button>
+                  )}
                 </div>
                 {permiteFiltros && (
                   <div
@@ -606,15 +652,12 @@ export default function Panel({
                   }
                   role="status"
                 >
-                  {actualizando
-                    ? "Consultando titulares…"
-                    : errorConsulta
-                      ? "Consulta no disponible"
-                      : cantidadResultados === 0
-                        ? "Sin coincidencias. Revisa el nombre o la cédula."
-                        : cantidadResultados === 1
-                          ? "1 resultado"
-                          : `${cantidadResultados} resultados`}
+                  {cantidadResultados === 0
+                    ? "0 resultados. Sin coincidencias. Revisa el nombre o la cédula."
+                    : cantidadResultados === 1
+                      ? "1 resultado"
+                      : `${cantidadResultados} resultados`}
+                  {actualizando && " · Actualizando…"}
                 </p>
                 {errorConsulta && (
                   <div className="aviso" role="alert">
@@ -622,8 +665,7 @@ export default function Panel({
                     <Button
                       variant="outline"
                       onClick={() => {
-                        prepararConsulta();
-                        reintentar((n) => n + 1);
+                        refrescarCatalogo();
                       }}
                     >
                       Reintentar
@@ -655,9 +697,7 @@ export default function Panel({
                         <button
                           className="titular"
                           onClick={() => abrirTitular(t.id)}
-                          disabled={
-                            !!cargandoFicha || actualizando || !!errorConsulta
-                          }
+                          disabled={!!cargandoFicha}
                         >
                           <span className="avatar" aria-hidden>
                             {t.nombre[0] + t.nombre.split(" ").at(-1)?.[0]}
@@ -694,9 +734,7 @@ export default function Panel({
                 >
                   <Button
                     variant="outline"
-                    disabled={
-                      actualizando || !!errorConsulta || cursores.length === 1
-                    }
+                    disabled={cursores.length === 1}
                     onClick={() => cambiarPagina(false)}
                   >
                     Anterior
@@ -708,9 +746,7 @@ export default function Panel({
                   </span>
                   <Button
                     variant="outline"
-                    disabled={
-                      actualizando || !!errorConsulta || !pagina.siguiente
-                    }
+                    disabled={!pagina.siguiente}
                     onClick={() => cambiarPagina(true)}
                   >
                     Siguiente
@@ -768,15 +804,15 @@ export default function Panel({
           }
         />
       )}
-      {editorPunto && (
+      {editorPunto && catalogo && (
         <AsistentePunto
           titular={editorPunto}
+          catalogo={catalogo}
           cerrar={() => editarPunto(undefined)}
           confirmado={() => {
             editarPunto(undefined);
-            prepararConsulta();
+            refrescarCatalogo();
             guardarCursores([undefined]);
-            reintentar((n) => n + 1);
           }}
         />
       )}
@@ -786,9 +822,8 @@ export default function Panel({
           cerrar={() => editarTitular(undefined)}
           confirmado={() => {
             editarTitular(undefined);
-            prepararConsulta();
+            refrescarCatalogo();
             guardarCursores([undefined]);
-            reintentar((n) => n + 1);
           }}
         />
       )}

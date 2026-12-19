@@ -1,4 +1,43 @@
 import { test, expect } from "@playwright/test";
+
+test("búsqueda combinada, URL restaurable y botón limpiar sin consultas al servidor", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto("/?q=del%20rio&estado=pendientes");
+  const main = page.getByRole("main");
+  const input = main.getByRole("searchbox");
+  await expect(input).toHaveValue("del rio");
+  await expect(main.getByRole("listitem")).toHaveCount(1);
+  const entradas = await page.evaluate(() => history.length);
+  let peticiones = 0;
+  page.on("request", (r) => {
+    if (
+      r.method() === "POST" ||
+      r.resourceType() === "fetch" ||
+      r.resourceType() === "xhr"
+    )
+      peticiones++;
+  });
+  await input.fill("000.001");
+  await expect(main.getByRole("listitem")).toHaveCount(1);
+  await expect(page).toHaveURL(/q=000\.001&estado=pendientes/);
+  await main.getByRole("button", { name: "Al día (2)" }).click();
+  await expect(main.getByRole("status")).toContainText("0 resultados");
+  await expect(input).toHaveValue("000.001");
+  await main.getByRole("button", { name: "Limpiar búsqueda" }).click();
+  await expect(input).toBeFocused();
+  await expect(input).toHaveValue("");
+  await expect(main.getByRole("listitem")).toHaveCount(2);
+  await expect(page).toHaveURL(/estado=al-dia/);
+  expect(await page.evaluate(() => history.length)).toBe(entradas);
+  expect(peticiones).toBe(0);
+  await page.reload();
+  await expect(
+    main.getByRole("button", { name: "Al día (2)" }),
+  ).toHaveAttribute("aria-pressed", "true");
+  await expect(main.getByRole("listitem")).toHaveCount(2);
+});
 for (const width of [320, 1440]) {
   test("Resumen, filtros y detalle a " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });

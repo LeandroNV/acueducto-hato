@@ -1,6 +1,11 @@
 import { aplicar } from "../pagos/dominio";
 import { proyectarCuotas, type RegistroAnual } from "../pagos/tarifas";
-import { coincide, pendiente, type Titular } from "./dominio";
+import {
+  coincide,
+  normalizarDocumento,
+  pendiente,
+  type Titular,
+} from "./dominio";
 
 export type PeriodoPunto = {
   id: string;
@@ -44,6 +49,79 @@ export type DirectorioProduccion = {
   tarifa: number;
 };
 export const TAMANO_PAGINA = 20;
+
+export type TitularBusqueda = ResumenTitular & { documento?: string };
+export type CatalogoProduccion = Pick<
+  DirectorioProduccion,
+  "totales" | "tarifa"
+> & { titulares: TitularBusqueda[] };
+
+export function catalogoDirectorio(
+  titulares: Titular[],
+  tarifa: number,
+): CatalogoProduccion {
+  const resumen = titulares.map((t) => ({
+    id: t.id,
+    nombre: t.nombre,
+    puntos: t.puntos,
+    saldo: pendiente(t.registros),
+    ...(t.documento ? { documento: normalizarDocumento(t.documento) } : {}),
+  }));
+  resumen.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
+  return {
+    titulares: resumen,
+    tarifa,
+    totales: {
+      titulares: resumen.length,
+      pendientes: resumen.filter((t) => t.saldo > 0).length,
+      puntos: resumen.reduce((n, t) => n + t.puntos, 0),
+      saldo: resumen.reduce((n, t) => n + t.saldo, 0),
+    },
+  };
+}
+
+export function filtrarCatalogo(
+  catalogo: CatalogoProduccion,
+  busqueda: string,
+  filtro: FiltroDirectorio,
+) {
+  return catalogo.titulares.filter(
+    (t) =>
+      coincide(t, busqueda) &&
+      (filtro === "Todos" ||
+        (filtro === "Pendientes" ? t.saldo > 0 : t.saldo === 0)),
+  );
+}
+
+export function paginaCatalogo(
+  catalogo: CatalogoProduccion,
+  solicitud: SolicitudDirectorio,
+): DirectorioProduccion {
+  const filtrados = filtrarCatalogo(
+    catalogo,
+    solicitud.busqueda,
+    solicitud.filtro,
+  );
+  const posteriores = solicitud.cursor
+    ? filtrados.filter((t) => t.id > solicitud.cursor!)
+    : filtrados;
+  const pagina = posteriores.slice(0, TAMANO_PAGINA);
+  return {
+    titulares: pagina.map(({ id, nombre, puntos, saldo }) => ({
+      id,
+      nombre,
+      puntos,
+      saldo,
+    })),
+    totales: catalogo.totales,
+    resultados: filtrados.length,
+    desde: pagina.length ? filtrados.length - posteriores.length + 1 : 0,
+    ...(posteriores.length > TAMANO_PAGINA
+      ? { siguiente: pagina.at(-1)!.id }
+      : {}),
+    tarifa: catalogo.tarifa,
+  };
+}
 
 export function baseTitularHistorico(
   titular: Identificacion,
@@ -158,39 +236,5 @@ export function paginaDirectorio(
   solicitud: SolicitudDirectorio,
   tarifa: number,
 ): DirectorioProduccion {
-  const resumen = titulares.map((t) => ({ t, saldo: pendiente(t.registros) }));
-  const pendientes = resumen.filter((t) => t.saldo > 0).length;
-  const filtrados = resumen
-    .filter(
-      ({ t, saldo }) =>
-        coincide(t, solicitud.busqueda) &&
-        (solicitud.filtro === "Todos" ||
-          (solicitud.filtro === "Pendientes" ? saldo > 0 : saldo === 0)),
-    )
-    .sort((a, b) => (a.t.id < b.t.id ? -1 : a.t.id > b.t.id ? 1 : 0));
-  const anterior = solicitud.cursor;
-  const posteriores = anterior
-    ? filtrados.filter(({ t }) => t.id > anterior)
-    : filtrados;
-  const pagina = posteriores.slice(0, TAMANO_PAGINA);
-  return {
-    titulares: pagina.map(({ t, saldo }) => ({
-      id: t.id,
-      nombre: t.nombre,
-      puntos: t.puntos,
-      saldo,
-    })),
-    totales: {
-      titulares: titulares.length,
-      pendientes,
-      puntos: titulares.reduce((n, t) => n + t.puntos, 0),
-      saldo: resumen.reduce((n, t) => n + t.saldo, 0),
-    },
-    resultados: filtrados.length,
-    desde: pagina.length ? filtrados.length - posteriores.length + 1 : 0,
-    ...(posteriores.length > TAMANO_PAGINA
-      ? { siguiente: pagina.at(-1)!.t.id }
-      : {}),
-    tarifa,
-  };
+  return paginaCatalogo(catalogoDirectorio(titulares, tarifa), solicitud);
 }

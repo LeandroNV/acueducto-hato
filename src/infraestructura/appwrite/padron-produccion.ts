@@ -18,8 +18,8 @@ import {
 import { tarifasApertura } from "./tarifas-produccion";
 import {
   paginaDirectorio,
+  catalogoDirectorio,
   baseTitularHistorico,
-  type SolicitudDirectorio,
 } from "@/features/titulares/directorio-produccion";
 import { filas } from "./padron";
 
@@ -197,7 +197,7 @@ export async function leerPadronActual(eventos: EventoPadron[]) {
   );
 }
 
-export async function leerDirectorioProduccion(solicitud: SolicitudDirectorio) {
+export async function leerCatalogoProduccion() {
   await autorizar();
   const [
     { ts, ps, cs, corte },
@@ -218,7 +218,7 @@ export async function leerDirectorioProduccion(solicitud: SolicitudDirectorio) {
   const actuales = new Set(actual.titulares.map((t) => t.id));
   if (recibos.some((r) => !actuales.has(r.id)))
     throw Error("Recibo sin titular del padrón");
-  return paginaDirectorio(
+  return catalogoDirectorio(
     actual.titulares.map((t) => {
       const propios = actual.periodos.filter((p) => p.titular_id === t.id);
       return aplicarProduccion(
@@ -237,7 +237,6 @@ export async function leerDirectorioProduccion(solicitud: SolicitudDirectorio) {
         puntosAplicados,
       );
     }),
-    solicitud,
     valor,
   );
 }

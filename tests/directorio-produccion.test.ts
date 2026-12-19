@@ -2,6 +2,8 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import {
   paginaDirectorio,
+  catalogoDirectorio,
+  paginaCatalogo,
   proyectarTitularHistorico,
   type CuotaHistorica,
   type PeriodoPunto,
@@ -98,6 +100,48 @@ test("la consulta preserva puntos retirados, anualidad futura y abonos de apertu
         2026,
       ),
     /incompleto/,
+  );
+});
+
+test("el catálogo completo permite buscar y paginar sin alterar los totales", () => {
+  const titulares: Titular[] = Array.from({ length: 122 }, (_, i) => ({
+    id: String(i + 1).padStart(3, "0"),
+    nombre: i === 121 ? "Ádrían Ficticio" : `Prueba ${i + 1}`,
+    documento: i === 121 ? "1.234-567, 89" : undefined,
+    puntos: 1,
+    registros: [
+      {
+        punto: 1,
+        anio: 2026,
+        estado: i < 44 ? "Pendiente" : "Pagado",
+        valor: 65000,
+      },
+    ],
+  }));
+  const catalogo = catalogoDirectorio(titulares, 65000);
+  assert.equal(catalogo.titulares.length, 122);
+  assert.equal(catalogo.totales.pendientes, 44);
+  const porNombre = paginaCatalogo(catalogo, {
+    busqueda: "adrian",
+    filtro: "Al día",
+  });
+  assert.equal(porNombre.resultados, 1);
+  assert.equal(porNombre.titulares[0].id, "122");
+  assert.equal(
+    paginaCatalogo(catalogo, { busqueda: "1234.567-89", filtro: "Todos" })
+      .resultados,
+    1,
+  );
+  assert.equal(
+    paginaCatalogo(catalogo, { busqueda: "123456789", filtro: "Pendientes" })
+      .resultados,
+    0,
+  );
+  assert.deepEqual(porNombre.totales, catalogo.totales);
+  assert.equal(
+    paginaCatalogo(catalogo, { busqueda: "", filtro: "Todos", cursor: "120" })
+      .titulares.length,
+    2,
   );
 });
 

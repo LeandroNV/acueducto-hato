@@ -37,11 +37,17 @@ export function buscar(texto: string) {
     .toLowerCase()
     .replace(/\s+/g, " ");
 }
-export function coincide(t: Titular, q: string) {
+export function normalizarDocumento(texto: string) {
+  return buscar(texto).replace(/[.,\s-]/g, "");
+}
+export function coincide(t: Pick<Titular, "nombre" | "documento">, q: string) {
   const filtro = buscar(q);
+  const documento = normalizarDocumento(q);
   return (
     buscar(t.nombre).includes(filtro) ||
-    (!!t.documento && buscar(t.documento).includes(filtro))
+    (!!documento &&
+      !!t.documento &&
+      normalizarDocumento(t.documento).includes(documento))
   );
 }
 export function pendiente(registros: Registro[]) {

@@ -2,24 +2,15 @@
 
 import { z } from "zod";
 import {
-  leerDirectorioProduccion,
+  leerCatalogoProduccion,
   leerFichaProduccion,
 } from "@/infraestructura/appwrite/padron-produccion";
 
-const solicitud = z.object({
-  busqueda: z.string().max(160),
-  filtro: z.enum(["Todos", "Pendientes", "Al día"]),
-  cursor: z.string().min(1).max(36).optional(),
-});
-
-export async function consultarDirectorioProduccion(datos: unknown) {
-  const entrada = solicitud.safeParse(datos);
-  if (!entrada.success)
-    return { ok: false as const, mensaje: "Revisa la búsqueda." };
+export async function consultarCatalogoProduccion() {
   try {
     return {
       ok: true as const,
-      pagina: await leerDirectorioProduccion(entrada.data),
+      catalogo: await leerCatalogoProduccion(),
     };
   } catch {
     return {

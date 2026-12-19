@@ -6,7 +6,11 @@ import { muestra } from "@/features/titulares/demo";
 import { salir } from "@/features/acceso/acciones";
 import { Button } from "@/components/ui/button";
 import { config, perfil } from "@/features/acceso/sesion";
-import { leerDirectorioProduccion } from "@/infraestructura/appwrite/padron-produccion";
+import { leerCatalogoProduccion } from "@/infraestructura/appwrite/padron-produccion";
+import {
+  filtrosDesdeURL,
+  type ParametrosBusqueda,
+} from "@/features/titulares/filtros-url";
 import { proyectoProduccion } from "@/features/acceso/entorno";
 import { leerPadronDev } from "@/infraestructura/appwrite/padron";
 import {
@@ -16,10 +20,14 @@ import {
 import { adjuntarCargos } from "@/features/pagos/cargos";
 import { redirect } from "next/navigation";
 export { metadatosEntorno as generateMetadata } from "./metadatos";
-export default function Page() {
+export default function Page({
+  searchParams,
+}: {
+  searchParams: Promise<ParametrosBusqueda>;
+}) {
   return (
     <Suspense fallback={<CargaInicial />}>
-      <Contenido />
+      <Contenido searchParams={searchParams} />
     </Suspense>
   );
 }
@@ -65,17 +73,20 @@ function CargaInicial() {
   );
 }
 
-async function Contenido() {
+async function Contenido({
+  searchParams,
+}: {
+  searchParams: Promise<ParametrosBusqueda>;
+}) {
   await connection();
+  const filtrosIniciales = filtrosDesdeURL(await searchParams);
   const modo = process.env.HATO_MODO ?? "demo";
-  if (modo === "demo") return <Panel datos={muestra} />;
+  if (modo === "demo")
+    return <Panel datos={muestra} filtrosIniciales={filtrosIniciales} />;
   const rol = await perfil();
   if (!rol || rol === "denegado") redirect("/acceso");
   if (config()?.project === proyectoProduccion) {
-    const directorio = await leerDirectorioProduccion({
-      busqueda: "",
-      filtro: "Todos",
-    }).catch(() => null);
+    const directorio = await leerCatalogoProduccion().catch(() => null);
     if (!directorio)
       return (
         <main>
@@ -99,6 +110,7 @@ async function Contenido() {
         tarifaVigente={directorio.tarifa}
         produccion={directorio}
         cajaProduccion={cajaProduccionHabilitada()}
+        filtrosIniciales={filtrosIniciales}
       />
     );
   }
@@ -130,6 +142,7 @@ async function Contenido() {
   return (
     <Panel
       datos={datos}
+      filtrosIniciales={filtrosIniciales}
       perfil={rol}
       recibosPersistentes={recibos}
       tarifaVigente={padron.tarifa.valor}

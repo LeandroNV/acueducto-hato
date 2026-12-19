@@ -246,6 +246,21 @@ main {
 .busqueda input::placeholder {
   color: var(--secundario);
 }
+.busqueda input::-webkit-search-cancel-button {
+  -webkit-appearance: none;
+}
+.limpiar-busqueda {
+  display: grid;
+  place-items: center;
+  flex: 0 0 44px;
+  min-height: 44px;
+  border-radius: .65rem;
+  color: var(--secundario);
+  cursor: pointer;
+}
+.limpiar-busqueda:hover {
+  background: #e8f2ed;
+}
 .filtros-saldo {
   display: flex;
   align-items: stretch;
