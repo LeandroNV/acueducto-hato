@@ -20,6 +20,11 @@ import type { Recibo } from "@/features/pagos/dominio";
 import type { Egreso } from "@/features/pagos/egresos";
 import { esOperacionEgreso, leerEgresos } from "./egresos";
 import {
+  tipoAperturaCaja,
+  type AperturaCaja,
+} from "@/features/pagos/balance-financiero";
+import { leerAperturaCaja } from "./apertura-caja";
+import {
   reciboGuardado,
   tipoMovimiento,
   type TipoMovimiento,
@@ -132,6 +137,7 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
         padron,
         filasTarifa,
         egresos,
+        aperturaCaja,
       ] = await Promise.all([
         lecturaMovimientos,
         leerLibro(lectura, lecturaMovimientos),
@@ -162,6 +168,7 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
             )
           : Promise.resolve([]),
         leerEgresos(db, databaseId, produccion, operaciones),
+        leerAperturaCaja(db, databaseId, produccion, operaciones),
       ]);
       const despues = await ultimaRevision(lectura);
       if (
@@ -181,17 +188,23 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
           movimientos.length +
             padron.length +
             ajustesTarifa +
-            operaciones.filter(esOperacionEgreso).length ||
+            operaciones.filter(esOperacionEgreso).length +
+            operaciones.filter((o) => o.tipo === tipoAperturaCaja).length ||
           operaciones
             .filter(
               (o) =>
                 o.tipo !== "padron" &&
                 o.tipo !== "registrar_tarifa" &&
+                o.tipo !== tipoAperturaCaja &&
                 !esOperacionEgreso(o),
             )
             .some((o, i) => o.$id !== movimientos[i]?.$id) ||
           operaciones.some((o) => {
-            if (o.tipo === "registrar_tarifa" || esOperacionEgreso(o))
+            if (
+              o.tipo === "registrar_tarifa" ||
+              o.tipo === tipoAperturaCaja ||
+              esOperacionEgreso(o)
+            )
               return false;
             if (o.tipo === "padron") {
               const e = padron.find((p) => p.$id === o.$id);
@@ -258,6 +271,7 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
         tarifas,
         operadores,
         egresos,
+        aperturaCaja,
       };
     } catch (e) {
       const despues = await ultimaRevision(lectura);
@@ -314,6 +328,7 @@ async function libroPorRevision(
     tarifas,
     operadores,
     egresos,
+    aperturaCaja,
   } = snapshot;
   return {
     recibos,
@@ -323,6 +338,7 @@ async function libroPorRevision(
     tarifas,
     operadores,
     egresos,
+    aperturaCaja,
   };
 }
 
@@ -343,6 +359,7 @@ export async function leerCaja() {
     tarifas,
     operadores,
     egresos,
+    aperturaCaja,
   } = snapshot;
   return {
     recibos: [...recibos].reverse(),
@@ -352,6 +369,7 @@ export async function leerCaja() {
     tarifas,
     operadores,
     egresos,
+    aperturaCaja,
   };
 }
 export class ConflictoCaja extends Error {}
@@ -365,6 +383,7 @@ export type SnapshotCaja = {
   puntosAplicados: PuntosAplicados;
   tarifas: TarifaRegistrada[];
   egresos: { disponibles: boolean; egresos: Egreso[] };
+  aperturaCaja: { disponible: boolean; apertura?: AperturaCaja };
 };
 
 export async function ejecutarCaja(
@@ -385,7 +404,8 @@ export async function ejecutarCaja(
     tipo !== "padron" &&
     tipo !== "registrar_tarifa" &&
     tipo !== "registrar_egreso" &&
-    tipo !== "anular_egreso"
+    tipo !== "anular_egreso" &&
+    tipo !== tipoAperturaCaja
   )
     throw new ConflictoCaja(
       "Esta operación todavía no está habilitada en producción.",
@@ -407,6 +427,7 @@ export async function ejecutarCaja(
       puntosAplicados,
       tarifas,
       egresos,
+      aperturaCaja,
     } = await leerSnapshot(lectura);
     const anterior =
       operaciones.find((o) => o.$id === solicitud.intento) ??
@@ -427,6 +448,7 @@ export async function ejecutarCaja(
       puntosAplicados,
       tarifas,
       egresos,
+      aperturaCaja,
     });
     try {
       await guardarAsientos(escritura.db, escritura.databaseId, [

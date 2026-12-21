@@ -71,3 +71,7 @@ El modo de consulta de producción emplea el directorio paginado y las fichas pr
 ## Egresos
 
 Crear `eventos_egresos_dev` según `egresos-dev.json` exclusivamente en el proyecto Dev identificado. Producción usa `eventos_egresos` en `produccion.json`. Ambas tablas son privadas, sin seguridad por fila, con revisión única y evento inmutable. Verificar columnas e índice disponibles antes de habilitar escrituras. El libro opera con las mismas claves de filas existentes y no requiere otorgar acceso directo a clientes. No se necesitan datos de apertura ficticios en producción.
+
+## Apertura financiera
+
+Crear `apertura_caja_dev` conforme a `apertura-caja-dev.json` en Dev y `apertura_caja` conforme a `produccion.json` en el proyecto principal. Las tablas son privadas y la revisión es única. La apertura se registra exclusivamente desde el asistente autenticado de administrador mediante la operación transaccional del libro. No se importa ni se inventa un saldo inicial.

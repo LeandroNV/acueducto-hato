@@ -1,0 +1,23 @@
+{
+  "tables": [
+    {
+      "database_id": "acueducto",
+      "table_id": "apertura_caja_dev",
+      "name": "Apertura financiera de caja de Dev",
+      "permissions": [],
+      "row_security": false,
+      "columns": [
+        { "key": "revision", "type": "integer", "required": true },
+        { "key": "actor_id", "type": "varchar", "size": 36, "required": true },
+        { "key": "huella", "type": "varchar", "size": 64, "required": true },
+        { "key": "corte", "type": "varchar", "size": 10, "required": true },
+        { "key": "saldo", "type": "integer", "required": true },
+        { "key": "referencia", "type": "varchar", "size": 300, "required": true },
+        { "key": "fecha", "type": "datetime", "required": true }
+      ],
+      "indexes": [
+        { "key": "revision_unica", "type": "unique", "attributes": ["revision"] }
+      ]
+    }
+  ]
+}
