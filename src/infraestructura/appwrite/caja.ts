@@ -17,6 +17,8 @@ import type { TarifaRegistrada } from "@/features/pagos/administracion-tarifas";
 import type { OperadoresRecibo } from "@/features/pagos/reporte-recaudos";
 import { proyectoDev, proyectoProduccion } from "@/features/acceso/entorno";
 import type { Recibo } from "@/features/pagos/dominio";
+import type { Egreso } from "@/features/pagos/egresos";
+import { esOperacionEgreso, leerEgresos } from "./egresos";
 import {
   reciboGuardado,
   tipoMovimiento,
@@ -129,6 +131,7 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
         cargos,
         padron,
         filasTarifa,
+        egresos,
       ] = await Promise.all([
         lecturaMovimientos,
         leerLibro(lectura, lecturaMovimientos),
@@ -158,6 +161,7 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
               filas.map((f) => filaTarifa.parse(f)),
             )
           : Promise.resolve([]),
+        leerEgresos(db, databaseId, produccion, operaciones),
       ]);
       const despues = await ultimaRevision(lectura);
       if (
@@ -174,12 +178,21 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
       if (
         produccion &&
         (operaciones.length !==
-          movimientos.length + padron.length + ajustesTarifa ||
+          movimientos.length +
+            padron.length +
+            ajustesTarifa +
+            operaciones.filter(esOperacionEgreso).length ||
           operaciones
-            .filter((o) => o.tipo !== "padron" && o.tipo !== "registrar_tarifa")
+            .filter(
+              (o) =>
+                o.tipo !== "padron" &&
+                o.tipo !== "registrar_tarifa" &&
+                !esOperacionEgreso(o),
+            )
             .some((o, i) => o.$id !== movimientos[i]?.$id) ||
           operaciones.some((o) => {
-            if (o.tipo === "registrar_tarifa") return false;
+            if (o.tipo === "registrar_tarifa" || esOperacionEgreso(o))
+              return false;
             if (o.tipo === "padron") {
               const e = padron.find((p) => p.$id === o.$id);
               return (
@@ -244,6 +257,7 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
         puntosAplicados,
         tarifas,
         operadores,
+        egresos,
       };
     } catch (e) {
       const despues = await ultimaRevision(lectura);
@@ -299,6 +313,7 @@ async function libroPorRevision(
     puntosAplicados,
     tarifas,
     operadores,
+    egresos,
   } = snapshot;
   return {
     recibos,
@@ -307,6 +322,7 @@ async function libroPorRevision(
     puntosAplicados,
     tarifas,
     operadores,
+    egresos,
   };
 }
 
@@ -326,6 +342,7 @@ export async function leerCaja() {
     puntosAplicados,
     tarifas,
     operadores,
+    egresos,
   } = snapshot;
   return {
     recibos: [...recibos].reverse(),
@@ -334,6 +351,7 @@ export async function leerCaja() {
     puntosAplicados,
     tarifas,
     operadores,
+    egresos,
   };
 }
 export class ConflictoCaja extends Error {}
@@ -346,6 +364,7 @@ export type SnapshotCaja = {
   eventosPadron: EventoPadron[];
   puntosAplicados: PuntosAplicados;
   tarifas: TarifaRegistrada[];
+  egresos: { disponibles: boolean; egresos: Egreso[] };
 };
 
 export async function ejecutarCaja(
@@ -364,7 +383,9 @@ export async function ejecutarCaja(
     tipo !== "cobro" &&
     tipo !== "anulacion" &&
     tipo !== "padron" &&
-    tipo !== "registrar_tarifa"
+    tipo !== "registrar_tarifa" &&
+    tipo !== "registrar_egreso" &&
+    tipo !== "anular_egreso"
   )
     throw new ConflictoCaja(
       "Esta operación todavía no está habilitada en producción.",
@@ -385,6 +406,7 @@ export async function ejecutarCaja(
       eventosPadron,
       puntosAplicados,
       tarifas,
+      egresos,
     } = await leerSnapshot(lectura);
     const anterior =
       operaciones.find((o) => o.$id === solicitud.intento) ??
@@ -404,6 +426,7 @@ export async function ejecutarCaja(
       eventosPadron,
       puntosAplicados,
       tarifas,
+      egresos,
     });
     try {
       await guardarAsientos(escritura.db, escritura.databaseId, [

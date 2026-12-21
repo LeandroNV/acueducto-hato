@@ -67,3 +67,7 @@ Para una prueba local del plan de carga, ejecutar `npx tsx scripts/importar-prod
 El importador exige el ID de producción y una base deshabilitada. Compara todas las filas existentes con el paquete, rechaza discrepancias y permisos inesperados, escribe en transacciones acotadas y vuelve a comparar el resultado completo. Registra `apertura/inicial` únicamente después de terminar la conciliación de destino. Repetir el mismo paquete reconoce la apertura existente; un paquete diferente se rechaza. No activa la base ni crea usuarios.
 
 El modo de consulta de producción emplea el directorio paginado y las fichas privadas de la apertura. Aún deben configurarse las cuentas del personal, conectar sus claves de sesión y lectura, comprobar las consultas con sesiones reales y asociar las tablas operativas de producción antes de habilitar los cobros. No habilitar la operación real por el solo hecho de importar el paquete.
+
+## Egresos
+
+Crear `eventos_egresos_dev` según `egresos-dev.json` exclusivamente en el proyecto Dev identificado. Producción usa `eventos_egresos` en `produccion.json`. Ambas tablas son privadas, sin seguridad por fila, con revisión única y evento inmutable. Verificar columnas e índice disponibles antes de habilitar escrituras. El libro opera con las mismas claves de filas existentes y no requiere otorgar acceso directo a clientes. No se necesitan datos de apertura ficticios en producción.

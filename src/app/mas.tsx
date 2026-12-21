@@ -8,6 +8,7 @@ import {
   Settings2,
   ChevronDown,
   ChartNoAxesCombined,
+  WalletCards,
 } from "lucide-react";
 import { useEffect, useState, useRef, useTransition } from "react";
 import { consultarRecibosProduccion } from "@/features/pagos/acciones-recibos-produccion";
@@ -25,6 +26,8 @@ import type { TarifaRegistrada } from "@/features/pagos/administracion-tarifas";
 import { consultaRecaudos } from "@/features/pagos/reporte-recaudos";
 import { ReporteRecaudos } from "@/features/pagos/reporte-recaudos-ui";
 import { ReporteCartera } from "@/features/pagos/reporte-cartera-ui";
+import { consultaEgresos, type Egreso } from "@/features/pagos/egresos";
+import { GestionEgresos } from "@/features/pagos/egresos-ui";
 
 const estados = ["Todos", "Registrados", "Anulados"] as const;
 const roles: Record<Rol, string> = {
@@ -33,12 +36,14 @@ const roles: Record<Rol, string> = {
   contador: "Contador",
   consulta: "Consulta",
 };
-type Seccion = "Recibos" | "Tarifas" | "Reportes" | "Cuenta";
+type Seccion = "Recibos" | "Tarifas" | "Egresos" | "Reportes" | "Cuenta";
 
 export function Mas({
   perfil,
   rol,
   recibos,
+  egresosSimulados,
+  guardarEgresosSimulados,
   titulares,
   persistente,
   produccion = false,
@@ -51,6 +56,8 @@ export function Mas({
   perfil?: Rol;
   rol: Rol;
   recibos: Recibo[];
+  egresosSimulados: Egreso[];
+  guardarEgresosSimulados: (egresos: Egreso[]) => void;
   titulares: Titular[];
   persistente: boolean;
   produccion?: boolean;
@@ -136,6 +143,9 @@ export function Mas({
   const puedeVerReportes = consultaRecaudos(rol);
   const secciones = [
     { nombre: "Recibos" as const, Icon: ReceiptText },
+    ...(consultaEgresos(rol)
+      ? [{ nombre: "Egresos" as const, Icon: WalletCards }]
+      : []),
     ...(puedeVerTarifa
       ? [{ nombre: "Tarifas" as const, Icon: Settings2 }]
       : []),
@@ -165,7 +175,7 @@ export function Mas({
   return (
     <section className="mas">
       <div
-        className={`mas-navegacion${secciones.length === 4 ? " mas-navegacion-cuatro" : ""}`}
+        className={`mas-navegacion${secciones.length >= 4 ? " mas-navegacion-cuatro" : ""}${secciones.length === 5 ? " mas-navegacion-cinco" : ""}`}
         role="group"
         aria-label="Secciones de Más"
       >
@@ -324,6 +334,13 @@ export function Mas({
             </div>
           )}
         </section>
+      ) : seccion === "Egresos" && consultaEgresos(rol) ? (
+        <GestionEgresos
+          rol={rol}
+          persistente={persistente}
+          simulados={egresosSimulados}
+          guardarSimulados={guardarEgresosSimulados}
+        />
       ) : seccion === "Reportes" && puedeVerReportes ? (
         <>
           <div className="reporte-cabecera">

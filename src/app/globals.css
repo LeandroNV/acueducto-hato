@@ -730,6 +730,7 @@ body:has(.acceso) {
 }
 @media (max-width: 35.99rem) {
   .mas-navegacion-cuatro button { flex-direction: column; gap: .25rem; font-size: .83rem; min-height: 3.5rem; }
+  .mas-navegacion-cinco { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 .reporte-cabecera {
   display: flex;
