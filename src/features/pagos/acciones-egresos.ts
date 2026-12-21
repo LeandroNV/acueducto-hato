@@ -22,6 +22,7 @@ import {
 } from "./egresos";
 import { fechaBogota } from "./tarifas";
 import type { ResultadoCaja } from "./movimiento";
+import { periodoCerrado } from "./cierres";
 
 export async function consultarEgresos(datos: unknown) {
   const actor = await identidad();
@@ -72,12 +73,23 @@ export async function registrarOperacionEgreso(
       solicitud,
       actor.id,
       solicitud.tipo,
-      async ({ egresos, revision }) => {
+      async ({ egresos, revision, cierres }) => {
         if (!egresos.disponibles)
           throw new ConflictoCaja(
             "El registro de egresos todavía no está habilitado.",
           );
         const ahora = new Date();
+        if (
+          periodoCerrado(
+            cierres.registros,
+            solicitud.tipo === "registrar_egreso"
+              ? solicitud.fechaPago
+              : fechaBogota(ahora),
+          )
+        )
+          throw new ConflictoCaja(
+            "El ejercicio está cerrado. El administrador debe reabrirlo para registrar una corrección.",
+          );
         const problema = validarEgreso(
           egresos.egresos,
           solicitud,

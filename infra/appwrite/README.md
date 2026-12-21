@@ -75,3 +75,7 @@ Crear `eventos_egresos_dev` según `egresos-dev.json` exclusivamente en el proye
 ## Apertura financiera
 
 Crear `apertura_caja_dev` conforme a `apertura-caja-dev.json` en Dev y `apertura_caja` conforme a `produccion.json` en el proyecto principal. Las tablas son privadas y la revisión es única. La apertura se registra exclusivamente desde el asistente autenticado de administrador mediante la operación transaccional del libro. No se importa ni se inventa un saldo inicial.
+
+## Cierres anuales
+
+Crear `cierres_contables_dev` conforme a `cierres-dev.json` en Dev y `cierres_contables` conforme a `produccion.json` en el proyecto principal. Verificar que la tabla sea privada, sus columnas estén disponibles y el índice de revisión sea único. Los cierres/reaperturas se registran exclusivamente en el flujo autenticado del libro operativo. No se realizan cierres de prueba en producción.

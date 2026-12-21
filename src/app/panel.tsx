@@ -10,6 +10,7 @@ import type { TarifaRegistrada } from "@/features/pagos/administracion-tarifas";
 import { Caja } from "@/features/pagos/caja";
 import type { Egreso } from "@/features/pagos/egresos";
 import type { AperturaCaja } from "@/features/pagos/balance-financiero";
+import type { Cierre } from "@/features/pagos/cierres";
 import {
   anular,
   anula,
@@ -263,6 +264,7 @@ export default function Panel({
   const [simulados, guardar] = useState<Recibo[]>([]);
   const [egresosSimulados, guardarEgresosSimulados] = useState<Egreso[]>([]);
   const [aperturaDemo, guardarAperturaDemo] = useState<AperturaCaja>();
+  const [cierresDemo, guardarCierresDemo] = useState<Cierre[]>([]);
   const persistente = recibosPersistentes !== undefined;
   const recibos = recibosPersistentes ?? simulados;
   const datos = base.map((t) => aplicar(t, recibos));
@@ -533,6 +535,8 @@ export default function Panel({
             guardarEgresosSimulados={guardarEgresosSimulados}
             aperturaDemo={aperturaDemo}
             guardarAperturaDemo={guardarAperturaDemo}
+            cierresDemo={cierresDemo}
+            guardarCierresDemo={guardarCierresDemo}
             titulares={datos}
             produccion={!!produccion}
             cajaProduccion={cajaProduccion}

@@ -25,6 +25,12 @@ import {
 } from "@/features/pagos/balance-financiero";
 import { leerAperturaCaja } from "./apertura-caja";
 import {
+  esTipoCierre,
+  periodoCerrado,
+  type Cierre,
+} from "@/features/pagos/cierres";
+import { conciliarCierres, leerFilasCierres } from "./cierres";
+import {
   reciboGuardado,
   tipoMovimiento,
   type TipoMovimiento,
@@ -138,6 +144,7 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
         filasTarifa,
         egresos,
         aperturaCaja,
+        filasCierres,
       ] = await Promise.all([
         lecturaMovimientos,
         leerLibro(lectura, lecturaMovimientos),
@@ -169,6 +176,7 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
           : Promise.resolve([]),
         leerEgresos(db, databaseId, produccion, operaciones),
         leerAperturaCaja(db, databaseId, produccion, operaciones),
+        leerFilasCierres(db, databaseId, produccion, operaciones),
       ]);
       const despues = await ultimaRevision(lectura);
       if (
@@ -189,13 +197,15 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
             padron.length +
             ajustesTarifa +
             operaciones.filter(esOperacionEgreso).length +
-            operaciones.filter((o) => o.tipo === tipoAperturaCaja).length ||
+            operaciones.filter((o) => o.tipo === tipoAperturaCaja).length +
+            operaciones.filter((o) => esTipoCierre(o.tipo)).length ||
           operaciones
             .filter(
               (o) =>
                 o.tipo !== "padron" &&
                 o.tipo !== "registrar_tarifa" &&
                 o.tipo !== tipoAperturaCaja &&
+                !esTipoCierre(o.tipo) &&
                 !esOperacionEgreso(o),
             )
             .some((o, i) => o.$id !== movimientos[i]?.$id) ||
@@ -203,6 +213,7 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
             if (
               o.tipo === "registrar_tarifa" ||
               o.tipo === tipoAperturaCaja ||
+              esTipoCierre(o.tipo) ||
               esOperacionEgreso(o)
             )
               return false;
@@ -261,8 +272,20 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
           operadores[m.recibo.numero] = { cobro: m.actor_id };
         else operadores[m.recibo.numero].anulacion = m.actor_id;
       }
+      const cierres = {
+        disponible: filasCierres.disponible,
+        registros: conciliarCierres(
+          filasCierres.filas,
+          operaciones,
+          aperturaCaja.apertura,
+          recibos,
+          egresos.egresos,
+          operadores,
+        ),
+      };
       return {
         operaciones,
+        revision: operaciones.length,
         movimientos,
         recibos,
         cargos,
@@ -272,6 +295,7 @@ async function leerSnapshot(lectura: ReturnType<typeof almacen>) {
         operadores,
         egresos,
         aperturaCaja,
+        cierres,
       };
     } catch (e) {
       const despues = await ultimaRevision(lectura);
@@ -329,6 +353,7 @@ async function libroPorRevision(
     operadores,
     egresos,
     aperturaCaja,
+    cierres,
   } = snapshot;
   return {
     recibos,
@@ -339,6 +364,8 @@ async function libroPorRevision(
     operadores,
     egresos,
     aperturaCaja,
+    cierres,
+    revision,
   };
 }
 
@@ -360,6 +387,8 @@ export async function leerCaja() {
     operadores,
     egresos,
     aperturaCaja,
+    cierres,
+    revision,
   } = snapshot;
   return {
     recibos: [...recibos].reverse(),
@@ -370,6 +399,8 @@ export async function leerCaja() {
     operadores,
     egresos,
     aperturaCaja,
+    cierres,
+    revision,
   };
 }
 export class ConflictoCaja extends Error {}
@@ -384,6 +415,7 @@ export type SnapshotCaja = {
   tarifas: TarifaRegistrada[];
   egresos: { disponibles: boolean; egresos: Egreso[] };
   aperturaCaja: { disponible: boolean; apertura?: AperturaCaja };
+  cierres: { disponible: boolean; registros: Cierre[] };
 };
 
 export async function ejecutarCaja(
@@ -405,7 +437,8 @@ export async function ejecutarCaja(
     tipo !== "registrar_tarifa" &&
     tipo !== "registrar_egreso" &&
     tipo !== "anular_egreso" &&
-    tipo !== tipoAperturaCaja
+    tipo !== tipoAperturaCaja &&
+    !esTipoCierre(tipo)
   )
     throw new ConflictoCaja(
       "Esta operación todavía no está habilitada en producción.",
@@ -428,6 +461,7 @@ export async function ejecutarCaja(
       tarifas,
       egresos,
       aperturaCaja,
+      cierres,
     } = await leerSnapshot(lectura);
     const anterior =
       operaciones.find((o) => o.$id === solicitud.intento) ??
@@ -449,6 +483,7 @@ export async function ejecutarCaja(
       tarifas,
       egresos,
       aperturaCaja,
+      cierres,
     });
     try {
       await guardarAsientos(escritura.db, escritura.databaseId, [
@@ -497,6 +532,7 @@ export async function guardarMovimiento(
       puntosAplicados,
       eventosPadron,
       tarifas,
+      cierres,
     }) => {
       const { recibo, puntos } = await calcular(
         recibos,
@@ -505,6 +541,9 @@ export async function guardarMovimiento(
         eventosPadron,
         tarifas,
       );
+      const fecha = tipo === "cobro" ? recibo.fecha : recibo.reverso!.fecha;
+      if (periodoCerrado(cierres.registros, fechaBogota(new Date(fecha))))
+        throw new ConflictoCaja("El período contable está cerrado.");
       return [
         {
           tableId: almacen().tableId,

@@ -19,6 +19,7 @@ import {
 } from "./egresos";
 import { consultarEgresos, registrarOperacionEgreso } from "./acciones-egresos";
 import { fechaBogota } from "./tarifas";
+import { periodoCerrado, type Cierre } from "./cierres";
 
 function AsistenteEgreso({
   actual,
@@ -301,11 +302,13 @@ export function GestionEgresos({
   persistente,
   simulados,
   guardarSimulados,
+  cierresDemo,
 }: {
   rol: Rol;
   persistente: boolean;
   simulados: Egreso[];
   guardarSimulados: (egresos: Egreso[]) => void;
+  cierresDemo: Cierre[];
 }) {
   const hoy = fechaBogota(new Date());
   const [borrador, editar] = useState<FiltrosEgresos>({
@@ -356,6 +359,20 @@ export function GestionEgresos({
   async function guardar(datos: SolicitudEgreso) {
     if (rol === "consulta")
       return { ok: false, mensaje: "Tu rol no permite esta operación." };
+    if (
+      !persistente &&
+      periodoCerrado(
+        cierresDemo,
+        datos.tipo === "registrar_egreso"
+          ? datos.fechaPago
+          : fechaBogota(new Date()),
+      )
+    )
+      return {
+        ok: false,
+        mensaje:
+          "El ejercicio está cerrado. El administrador debe reabrirlo para registrar una corrección.",
+      };
     const r = persistente
       ? await registrarOperacionEgreso(datos)
       : (() => {

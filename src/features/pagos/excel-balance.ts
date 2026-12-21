@@ -1,5 +1,6 @@
 import writeExcelFile, { type Row, type Cell } from "write-excel-file/node";
 import type { FiltrosBalance, proyectarBalance } from "./balance-financiero";
+import type { Cierre } from "./cierres";
 
 const texto = (value: string): Cell => ({ value, type: String });
 const pesos = (value: number): Cell => ({
@@ -19,6 +20,7 @@ export function crearExcelBalance(
   informe: ReturnType<typeof proyectarBalance>,
   filtros: FiltrosBalance,
   entorno: string,
+  cierre?: Cierre,
 ) {
   const t = informe.totales;
   const resumen: Row[] = [
@@ -72,6 +74,17 @@ export function crearExcelBalance(
       ),
     ],
   );
+  if (cierre)
+    resumen.push(
+      [],
+      titulo(["Cierre anual confirmado", cierre.solicitud.periodo.periodo]),
+      [texto("Fecha de confirmación"), texto(cierre.fecha)],
+      [texto("Operador"), texto(cierre.actor)],
+      [texto("Rol"), texto(cierre.rol)],
+      [texto("Referencia de conciliación"), texto(cierre.solicitud.referencia)],
+      [texto("Identificador del cierre"), texto(cierre.solicitud.intento)],
+      [texto("Revisión del libro"), cierre.revision],
+    );
   const porMetodo: Row[] = [
     titulo([
       "Medio",

@@ -789,6 +789,11 @@ body:has(.acceso) {
 .balance-apertura[open] summary svg { transform: rotate(180deg); }
 .balance-apertura .reporte-detalle { margin: 0; }
 .balance-negativo { color: #9a3e25; }
+.cierre-estado .reporte-lista-cabecera { margin: 0; }
+.cierre-estado .reporte-acciones:empty { display: none; }
+.cierre-rango { color: var(--secundario); font-size: 1rem; }
+.cierre-filtro { align-items: end; }
+@media (min-width: 36rem) { .cierre-filtro { grid-template-columns: minmax(0,1fr) auto; } }
 .cartera-obligacion { display: grid; gap: .25rem; padding: .5rem 0; }
 .cartera-obligacion + .cartera-obligacion { border-top: 1px solid var(--linea); }
 .cartera-obligacion small { color: var(--secundario); font-size: .95rem; }

@@ -30,6 +30,8 @@ import { consultaEgresos, type Egreso } from "@/features/pagos/egresos";
 import { GestionEgresos } from "@/features/pagos/egresos-ui";
 import { BalanceFinanciero } from "@/features/pagos/balance-ui";
 import type { AperturaCaja } from "@/features/pagos/balance-financiero";
+import type { Cierre } from "@/features/pagos/cierres";
+import { CierresAnuales } from "@/features/pagos/cierres-ui";
 
 const estados = ["Todos", "Registrados", "Anulados"] as const;
 const roles: Record<Rol, string> = {
@@ -48,6 +50,8 @@ export function Mas({
   guardarEgresosSimulados,
   aperturaDemo,
   guardarAperturaDemo,
+  cierresDemo,
+  guardarCierresDemo,
   titulares,
   persistente,
   produccion = false,
@@ -64,6 +68,8 @@ export function Mas({
   guardarEgresosSimulados: (egresos: Egreso[]) => void;
   aperturaDemo?: AperturaCaja;
   guardarAperturaDemo: (apertura: AperturaCaja) => void;
+  cierresDemo: Cierre[];
+  guardarCierresDemo: (cierres: Cierre[]) => void;
   titulares: Titular[];
   persistente: boolean;
   produccion?: boolean;
@@ -75,7 +81,7 @@ export function Mas({
 }) {
   const [seccion, seleccionar] = useState<Seccion>("Recibos");
   const [reporte, seleccionarReporte] = useState<
-    "Recaudos" | "Cartera" | "Balance"
+    "Recaudos" | "Cartera" | "Balance" | "Cierres"
   >("Recaudos");
   const [consulta, escribir] = useState("");
   const [estado, filtrar] = useState<(typeof estados)[number]>("Todos");
@@ -346,6 +352,7 @@ export function Mas({
           persistente={persistente}
           simulados={egresosSimulados}
           guardarSimulados={guardarEgresosSimulados}
+          cierresDemo={cierresDemo}
         />
       ) : seccion === "Reportes" && puedeVerReportes ? (
         <>
@@ -356,14 +363,18 @@ export function Mas({
                   ? "titulo-reporte"
                   : reporte === "Cartera"
                     ? "titulo-cartera-reporte"
-                    : "titulo-balance"
+                    : reporte === "Balance"
+                      ? "titulo-balance"
+                      : "titulo-cierres"
               }
             >
               {reporte === "Recaudos"
                 ? "Recaudos y movimientos"
                 : reporte === "Cartera"
                   ? "Cartera y morosidad"
-                  : "Balance financiero"}
+                  : reporte === "Balance"
+                    ? "Balance financiero"
+                    : "Cierres anuales"}
             </h2>
             <label className="reporte-selector">
               <span>Tipo de reporte</span>
@@ -376,6 +387,7 @@ export function Mas({
                 <option value="Recaudos">Recaudos</option>
                 <option value="Cartera">Cartera y morosidad</option>
                 <option value="Balance">Balance financiero</option>
+                <option value="Cierres">Cierres anuales</option>
               </select>
             </label>
           </div>
@@ -383,7 +395,7 @@ export function Mas({
             <ReporteRecaudos recibos={recibos} persistente={persistente} />
           ) : reporte === "Cartera" ? (
             <ReporteCartera titulares={titulares} persistente={persistente} />
-          ) : (
+          ) : reporte === "Balance" ? (
             <BalanceFinanciero
               recibos={recibos}
               egresos={egresosSimulados}
@@ -391,6 +403,16 @@ export function Mas({
               rol={rol}
               aperturaDemo={aperturaDemo}
               guardarAperturaDemo={guardarAperturaDemo}
+            />
+          ) : (
+            <CierresAnuales
+              rol={rol}
+              persistente={persistente}
+              recibos={recibos}
+              egresos={egresosSimulados}
+              aperturaDemo={aperturaDemo}
+              cierresDemo={cierresDemo}
+              guardarDemo={guardarCierresDemo}
             />
           )}
         </>
