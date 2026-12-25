@@ -17,7 +17,7 @@ export default function Acceso(props: {
     <Suspense
       fallback={
         <main className="acceso">
-          <h1>Acueducto Hato</h1>
+          <p aria-hidden="true" className="titulo-carga">Acueducto Hato</p>
           <p role="status">Comprobando sesión…</p>
         </main>
       }

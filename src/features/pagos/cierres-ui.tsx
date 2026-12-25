@@ -1,4 +1,5 @@
 "use client";
+import { periodo as periodoCorto } from "./filtros-reporte";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Download } from "lucide-react";
 import { Asistente } from "@/components/asistente";
@@ -435,9 +436,7 @@ export function CierresAnuales({
             {informe.problema && <p>{informe.problema}</p>}
             {informe.resumen && (
               <>
-                <p className="cierre-rango">
-                  {informe.resumen.desde} al {informe.resumen.hasta}
-                </p>
+                <p className="cierre-rango">{periodoCorto(informe.resumen)}</p>
                 <Desglose resumen={informe.resumen} />
                 <p>
                   {informe.resumen.cantidad}{" "}

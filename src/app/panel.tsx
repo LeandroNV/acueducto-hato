@@ -495,6 +495,9 @@ export default function Panel({
     : lista.length;
   return (
     <>
+      <a className="salto-contenido" href="#contenido">
+        Saltar al contenido
+      </a>
       <aside>
         <div className="marca">
           <span className="simbolo">
@@ -528,7 +531,7 @@ export default function Panel({
           })}
         </nav>
       </aside>
-      <main className="columna-principal">
+      <main id="contenido" tabIndex={-1} className="columna-principal">
         <h1
           tabIndex={-1}
           ref={titulo}

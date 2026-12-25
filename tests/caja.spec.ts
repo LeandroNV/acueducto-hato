@@ -55,6 +55,7 @@ test("abono, vueltas, cambio de rol y reversión", async ({ page: p }) => {
     "1 cobro · 1 anulación",
   );
   await expect(p.locator(".reporte-movimiento")).toHaveCount(2);
+  await boton(/^Filtros$/).click();
   await p
     .getByRole("combobox", { name: "Movimiento", exact: true })
     .selectOption("Anulaciones");
@@ -75,10 +76,12 @@ test("abono, vueltas, cambio de rol y reversión", async ({ page: p }) => {
     p.getByRole("heading", { name: "Cartera y morosidad" }),
   ).toBeVisible();
   await expect(p.locator(".reporte-neto")).toContainText("390.000");
+  await boton(/^Filtros$/).click();
   await p.getByRole("searchbox", { name: "Buscar titular" }).fill("Elena");
   await boton("Aplicar filtros").click();
   await expect(p.locator(".reporte-neto")).toContainText("195.000");
   await expect(p.locator(".reporte-movimiento")).toHaveCount(1);
+  await boton(/^Filtros$/).click();
   await p
     .getByRole("combobox", { name: "Vencimiento" })
     .selectOption("Vencidos");

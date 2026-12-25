@@ -1,5 +1,11 @@
 "use client";
 
+import {
+  FiltrosReporte,
+  TotalReporte,
+  periodo,
+  fechaCorta,
+} from "./filtros-reporte";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Plus } from "lucide-react";
 import { Asistente } from "@/components/asistente";
@@ -275,7 +281,7 @@ function AsistenteEgreso({
             Beneficiario <b>{beneficiario}</b>
           </p>
           <p>
-            Fecha <b>{fechaPago}</b>
+            Fecha <b>{fechaCorta(fechaPago)}</b>
           </p>
           <p>
             Método <b>{metodo}</b>
@@ -434,26 +440,32 @@ export function GestionEgresos({
         )}
       </div>
       {!cargando && !problema && !disponible && (
-        <p className="aviso">
-          El registro de egresos está desactivado.
-        </p>
+        <p className="aviso">El registro de egresos está desactivado.</p>
       )}
       {mensaje && (
         <p className="reporte-estado" role="status">
           {mensaje}
         </p>
       )}
-      <form
-        className="caja reporte-filtros"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (filtrosEgresos.safeParse(borrador).success) {
-            aplicar(borrador);
-            cambiarPagina(1);
-            recargar();
-          }
+      {informe && disponible && (
+        <TotalReporte>
+          <span>Egresos vigentes del período</span>
+          <strong>{cop(informe.total)}</strong>
+          <small>Pagos registrados con las anulaciones descontadas</small>
+        </TotalReporte>
+      )}
+      <FiltrosReporte
+        habilitado={!cargando && filtrosEgresos.safeParse(borrador).success}
+        criterios={[periodo(filtros), filtros.categoria, filtros.estado]}
+        cambios={JSON.stringify(borrador) !== JSON.stringify(filtros)}
+        aplicar={() => {
+          if (persistente) cargar(undefined);
+          aplicar(borrador);
+          cambiarPagina(1);
+          recargar();
         }}
       >
+        {" "}
         <div className="reporte-campos">
           <label className="campo">
             Desde
@@ -515,7 +527,7 @@ export function GestionEgresos({
         >
           Aplicar filtros
         </Button>
-      </form>
+      </FiltrosReporte>
       {cargando && (
         <p className="reporte-estado" role="status">
           Consultando egresos…
@@ -531,11 +543,6 @@ export function GestionEgresos({
       )}
       {informe && disponible && (
         <>
-          <div className="reporte-neto">
-            <span>Egresos vigentes del período</span>
-            <strong>{cop(informe.total)}</strong>
-            <small>Pagos registrados con las anulaciones descontadas</small>
-          </div>
           <section aria-labelledby="historial-egresos">
             <div className="reporte-lista-cabecera">
               <h3 id="historial-egresos">Historial de egresos</h3>
@@ -555,7 +562,7 @@ export function GestionEgresos({
                       <span>
                         <b>{e.concepto}</b>
                         <small>
-                          {e.fechaPago} · {e.categoria}
+                          {fechaCorta(e.fechaPago)} · {e.categoria}
                         </small>
                       </span>
                       <span>

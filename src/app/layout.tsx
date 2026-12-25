@@ -4,6 +4,7 @@ import type { Metadata, Viewport } from "next";
 import { Conexion } from "./conexion";
 export const metadata: Metadata = {
   title: "Acueducto Hato",
+  description: "Gestión de titulares, pagos y cuentas del Acueducto Hato.",
   robots: { index: false },
   appleWebApp: {
     capable: true,

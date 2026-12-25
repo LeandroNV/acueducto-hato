@@ -1,5 +1,6 @@
 "use client";
 
+import { FiltrosReporte, TotalReporte } from "./filtros-reporte";
 import { useEffect, useState } from "react";
 import { ChevronDown, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -59,6 +60,7 @@ export function ReporteCartera({
     indicarError("");
     indicarErrorExportacion("");
     ocupar(persistente);
+    if (persistente) cargar(undefined);
     aplicar(borrador);
     cambiarPagina(1);
     actualizar((n) => n + 1);
@@ -92,13 +94,47 @@ export function ReporteCartera({
       className="reporte-recaudos"
       aria-labelledby="titulo-cartera-reporte"
     >
-      <form
-        className="caja reporte-filtros"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (!cargando) consultar();
-        }}
+      {informe && (
+        <TotalReporte>
+          <span>Total por cobrar</span>
+          <strong>{cop(informe.total.saldo)}</strong>
+          {informe.saldoGlobal !== informe.total.saldo && (
+            <small>Cartera total {cop(informe.saldoGlobal)}</small>
+          )}
+          <small>
+            {informe.total.titularesVencidos}{" "}
+            {informe.total.titularesVencidos === 1
+              ? "titular con anualidades vencidas"
+              : "titulares con anualidades vencidas"}
+          </small>
+        </TotalReporte>
+      )}
+      <FiltrosReporte
+        habilitado={!cargando}
+        criterios={[
+          filtros.busqueda.trim() ? "Titular seleccionado" : "",
+          filtros.anio,
+          filtros.concepto,
+          filtros.vencimiento,
+        ]}
+        cambios={cambios}
+        aplicar={consultar}
+        exportacion={
+          persistente && (
+            <Button
+              variant="outline"
+              onClick={descargar}
+              disabled={
+                !informe || cambios || cargando || exportando || !!error
+              }
+            >
+              <Download size={18} aria-hidden />
+              {exportando ? "Generando…" : "Exportar Excel"}
+            </Button>
+          )
+        }
       >
+        {" "}
         <label className="campo">
           Buscar titular
           <input
@@ -106,7 +142,7 @@ export function ReporteCartera({
             value={borrador.busqueda}
             maxLength={160}
             autoComplete="off"
-            placeholder="Nombre o cédula completa"
+            placeholder="Nombre o cédula"
             onChange={(e) =>
               editar((f) => ({ ...f, busqueda: e.target.value }))
             }
@@ -160,29 +196,15 @@ export function ReporteCartera({
             </select>
           </label>
         </div>
-        <div className="reporte-acciones">
-          <Button type="submit" disabled={cargando}>
-            Aplicar filtros
-          </Button>
-          {persistente && (
-            <Button
-              variant="outline"
-              onClick={descargar}
-              disabled={
-                !informe || cambios || cargando || exportando || !!error
-              }
-            >
-              <Download size={18} aria-hidden />
-              {exportando ? "Generando…" : "Exportar Excel"}
-            </Button>
-          )}
-        </div>
-        {errorExportacion && (
-          <p className="aviso" role="alert">
-            {errorExportacion}
-          </p>
-        )}
-      </form>
+        <Button type="submit" disabled={cargando}>
+          Aplicar filtros
+        </Button>
+      </FiltrosReporte>
+      {errorExportacion && (
+        <p className="aviso" role="alert">
+          {errorExportacion}
+        </p>
+      )}
       {cargando && (
         <p className="reporte-estado" role="status">
           Consultando cartera…
@@ -198,17 +220,6 @@ export function ReporteCartera({
       )}
       {informe && (
         <>
-          <div className="reporte-neto">
-            <span>Saldo pendiente del filtro</span>
-            <strong>{cop(informe.total.saldo)}</strong>
-            <small>Cartera total {cop(informe.saldoGlobal)}</small>
-            <small>
-              {informe.total.titularesVencidos}{" "}
-              {informe.total.titularesVencidos === 1
-                ? "titular con anualidades vencidas"
-                : "titulares con anualidades vencidas"}
-            </small>
-          </div>
           <div className="reporte-metricas">
             <div>
               <span>Anualidades vencidas</span>

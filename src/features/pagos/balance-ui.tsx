@@ -1,4 +1,10 @@
 "use client";
+import {
+  FiltrosReporte,
+  TotalReporte,
+  periodo,
+  fechaCorta,
+} from "./filtros-reporte";
 import { useEffect, useRef, useState } from "react";
 import { ChevronDown, Download } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -31,7 +37,9 @@ function AsistenteApertura({
   ) => Promise<{ ok: boolean; mensaje?: string }>;
 }) {
   const [paso, cambiar] = useState(0);
-  const [limite] = useState(() => fechaBogota(new Date(Date.now() - 86_400_000)));
+  const [limite] = useState(() =>
+    fechaBogota(new Date(Date.now() - 86_400_000)),
+  );
   const [corte, fecha] = useState("");
   const [importe, escribir] = useState("");
   const [referencia, anotar] = useState("");
@@ -273,69 +281,45 @@ export function BalanceFinanciero({
   return (
     <section className="reporte-recaudos" aria-labelledby="titulo-balance">
       {informe && (
-        <div className="reporte-neto">
+        <TotalReporte>
           <span>
             {informe.saldoFinal === null
               ? "Resultado del período"
               : "Saldo disponible según el libro"}
           </span>
           <strong>{cop(informe.saldoFinal ?? informe.totales.neto)}</strong>
-          <small>
-            {filtros.desde} al {filtros.hasta}
-          </small>
+
           {informe.saldoFinal !== null && (
             <small>Resultado del período {cop(informe.totales.neto)}</small>
           )}
-        </div>
+        </TotalReporte>
       )}
-      {informe && !informe.apertura && (
-        <div className="caja balance-apertura">
-          <div>
-            <h3>Apertura de caja pendiente</h3>
-            <p>
-              Registra el saldo total al cierre de una fecha de corte para
-              calcular el saldo disponible.
-            </p>
-          </div>
-          {editable && (
-            <Button onClick={() => abrir(true)}>Registrar saldo inicial</Button>
-          )}
-        </div>
-      )}
-      {informe?.apertura && (
-        <details className="caja balance-apertura">
-          <summary>
-            <b>Apertura de caja</b> <span>{cop(informe.apertura.saldo)}</span>
-            <ChevronDown size={18} aria-hidden />
-          </summary>
-          <div className="reporte-detalle">
-            <p>
-              Fecha de corte <b>{informe.apertura.corte}</b>
-            </p>
-            <p>
-              Referencia <b>{informe.apertura.referencia}</b>
-            </p>
-            <p>
-              Registrado por <b>{informe.apertura.actor}</b>
-            </p>
-            <p>
-              Registro{" "}
-              <b>{fechaBogota(new Date(informe.apertura.registrada))}</b>
-            </p>
-          </div>
-        </details>
-      )}
-      <form
-        className="caja reporte-filtros"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (valido && !cargando) {
-            aplicar(borrador);
-            cambiarPagina(1);
-            recargar();
-          }
+      <FiltrosReporte
+        habilitado={valido && !cargando}
+        criterios={[periodo(filtros)]}
+        cambios={cambios}
+        aplicar={() => {
+          if (persistente) cargar(undefined);
+          aplicar(borrador);
+          cambiarPagina(1);
+          recargar();
         }}
+        exportacion={
+          persistente && (
+            <Button
+              variant="outline"
+              onClick={descargar}
+              disabled={
+                !informe || cambios || cargando || exportando || !!error
+              }
+            >
+              <Download size={18} aria-hidden />
+              {exportando ? "Generando…" : "Exportar Excel"}
+            </Button>
+          )
+        }
       >
+        {" "}
         <div className="reporte-campos">
           <label className="campo">
             Desde
@@ -359,29 +343,52 @@ export function BalanceFinanciero({
             />
           </label>
         </div>
-        <div className="reporte-acciones">
-          <Button type="submit" disabled={!valido || cargando}>
-            Aplicar período
-          </Button>
-          {persistente && (
-            <Button
-              variant="outline"
-              onClick={descargar}
-              disabled={
-                !informe || cambios || cargando || exportando || !!error
-              }
-            >
-              <Download size={18} aria-hidden />
-              {exportando ? "Generando…" : "Exportar Excel"}
-            </Button>
+        <Button type="submit" disabled={!valido || cargando}>
+          Aplicar período
+        </Button>
+      </FiltrosReporte>
+      {errorExportacion && (
+        <p className="aviso" role="alert">
+          {errorExportacion}
+        </p>
+      )}
+      {informe && !informe.apertura && (
+        <div className="caja balance-apertura">
+          <div>
+            <h3>Apertura de caja pendiente</h3>
+            <p>
+              Registra el saldo total al cierre de una fecha de corte para
+              calcular el saldo disponible.
+            </p>
+          </div>
+          {editable && (
+            <Button onClick={() => abrir(true)}>Registrar saldo inicial</Button>
           )}
         </div>
-        {errorExportacion && (
-          <p className="aviso" role="alert">
-            {errorExportacion}
-          </p>
-        )}
-      </form>
+      )}
+      {informe?.apertura && (
+        <details className="caja balance-apertura">
+          <summary>
+            <b>Apertura de caja</b> <span>{cop(informe.apertura.saldo)}</span>
+            <ChevronDown size={18} aria-hidden />
+          </summary>
+          <div className="reporte-detalle">
+            <p>
+              Fecha de corte <b>{fechaCorta(informe.apertura.corte)}</b>
+            </p>
+            <p>
+              Referencia <b>{informe.apertura.referencia}</b>
+            </p>
+            <p>
+              Registrado por <b>{informe.apertura.actor}</b>
+            </p>
+            <p>
+              Registro{" "}
+              <b>{fechaBogota(new Date(informe.apertura.registrada))}</b>
+            </p>
+          </div>
+        </details>
+      )}
       {cargando && (
         <p className="reporte-estado" role="status">
           Consultando balance…

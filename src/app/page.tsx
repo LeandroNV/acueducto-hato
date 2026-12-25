@@ -47,7 +47,7 @@ function CargaInicial() {
         </div>
       </aside>
       <main className="columna-principal" aria-busy="true">
-        <h1>Resumen del acueducto</h1>
+        <p aria-hidden="true" className="titulo-carga">Resumen del acueducto</p>
         <div
           className="resumen resumen-inicio carga-resumen"
           aria-hidden="true"

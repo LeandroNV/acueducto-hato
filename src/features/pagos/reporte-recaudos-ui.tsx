@@ -1,5 +1,6 @@
 "use client";
 
+import { FiltrosReporte, TotalReporte, periodo } from "./filtros-reporte";
 import { useEffect, useState } from "react";
 import { Download, ChevronDown } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -69,6 +70,7 @@ export function ReporteRecaudos({
     indicarError("");
     indicarErrorExportacion("");
     ocupar(persistente);
+    if (persistente) cargar(undefined);
     aplicar(borrador);
     cambiarPagina(1);
     actualizar((n) => n + 1);
@@ -98,13 +100,37 @@ export function ReporteRecaudos({
   const t = informe?.totales;
   return (
     <section className="reporte-recaudos" aria-labelledby="titulo-reporte">
-      <form
-        className="caja reporte-filtros"
-        onSubmit={(e) => {
-          e.preventDefault();
-          if (valido && !cargando) consultar();
-        }}
+      {t && (
+        <TotalReporte>
+          <span>Movimiento neto del período</span>
+          <strong>{cop(t.neto)}</strong>
+          <small>
+            {t.cobros} {t.cobros === 1 ? "cobro" : "cobros"} · {t.anulaciones}{" "}
+            {t.anulaciones === 1 ? "anulación" : "anulaciones"}
+          </small>
+        </TotalReporte>
+      )}
+      <FiltrosReporte
+        habilitado={valido && !cargando}
+        criterios={[periodo(filtros), filtros.metodo, filtros.tipo]}
+        cambios={cambios}
+        aplicar={consultar}
+        exportacion={
+          persistente && (
+            <Button
+              variant="outline"
+              onClick={descargar}
+              disabled={
+                !informe || cambios || cargando || exportando || !!error
+              }
+            >
+              <Download size={18} aria-hidden />
+              {exportando ? "Generando…" : "Exportar Excel"}
+            </Button>
+          )
+        }
       >
+        {" "}
         <div className="reporte-campos">
           <label className="campo">
             Desde
@@ -159,30 +185,16 @@ export function ReporteRecaudos({
             </select>
           </label>
         </div>
-        <div className="reporte-acciones">
-          <Button type="submit" disabled={!valido || cargando}>
-            Aplicar filtros
-          </Button>
-          {persistente && (
-            <Button
-              variant="outline"
-              onClick={descargar}
-              disabled={
-                !informe || cambios || cargando || exportando || !!error
-              }
-            >
-              <Download size={18} aria-hidden />
-              {exportando ? "Generando…" : "Exportar Excel"}
-            </Button>
-          )}
-        </div>
+        <Button type="submit" disabled={!valido || cargando}>
+          Aplicar filtros
+        </Button>
         {!valido && <p className="pista">Revisa las fechas del período.</p>}
-        {errorExportacion && (
-          <p role="alert" className="aviso">
-            {errorExportacion}
-          </p>
-        )}
-      </form>
+      </FiltrosReporte>
+      {errorExportacion && (
+        <p role="alert" className="aviso">
+          {errorExportacion}
+        </p>
+      )}
       {cargando && (
         <p className="reporte-estado" role="status">
           Consultando movimientos…
@@ -198,14 +210,6 @@ export function ReporteRecaudos({
       )}
       {t && (
         <>
-          <div className="reporte-neto">
-            <span>Movimiento neto del período</span>
-            <strong>{cop(t.neto)}</strong>
-            <small>
-              {t.cobros} {t.cobros === 1 ? "cobro" : "cobros"} · {t.anulaciones}{" "}
-              {t.anulaciones === 1 ? "anulación" : "anulaciones"}
-            </small>
-          </div>
           <div className="reporte-metricas">
             <div>
               <span>Recaudado después de vueltas</span>
@@ -251,11 +255,11 @@ export function ReporteRecaudos({
                     <summary>
                       <span className="reporte-identidad">
                         <b>{m.titular}</b>
-                        <small>
-                          {m.numero} · {fechaLocal.format(new Date(m.fecha))}
-                        </small>
+                        <small>Recibo {m.numero}</small>
+                        <small>{fechaLocal.format(new Date(m.fecha))}</small>
                       </span>
                       <span>
+                        <small>Neto</small>
                         <strong>{cop(m.neto)}</strong>
                         {m.usado !== 0 && (
                           <small>Saldo a favor: {cop(Math.abs(m.usado))}</small>
