@@ -220,7 +220,7 @@ export function ReporteRecaudos({
               <strong>{cop(t.aplicado)}</strong>
             </div>
             <div>
-              <span>Saldo a favor neto</span>
+              <span>Variación del saldo a favor</span>
               <strong>{cop(t.credito)}</strong>
             </div>
           </div>
@@ -257,6 +257,9 @@ export function ReporteRecaudos({
                       </span>
                       <span>
                         <strong>{cop(m.neto)}</strong>
+                        {m.usado !== 0 && (
+                          <small>Saldo a favor: {cop(Math.abs(m.usado))}</small>
+                        )}
                         <small
                           className="estado"
                           data-estado={
@@ -286,7 +289,8 @@ export function ReporteRecaudos({
                         Abonado <b>{cop(m.aplicado)}</b>
                       </p>
                       <p>
-                        Saldo a favor <b>{cop(m.credito)}</b>
+                        {m.usado ? "Saldo usado" : "Saldo generado"}{" "}
+                        <b>{cop(m.usado || m.credito)}</b>
                       </p>
                       {m.motivo && (
                         <p className="pista">Motivo de anulación: {m.motivo}</p>

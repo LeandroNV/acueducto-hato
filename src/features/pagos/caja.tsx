@@ -7,6 +7,8 @@ import { Button } from "@/components/ui/button";
 import { cop, type Titular } from "../titulares/dominio";
 import {
   anula,
+  saldoUsado,
+  bloqueoSaldo,
   calcular,
   claveCuota,
   nombreCuota,
@@ -44,6 +46,7 @@ export function Caja({
   const [fallo, indicarFallo] = useState("");
   const router = useRouter();
   const [efectivo, dinero] = useState("");
+  const [saldo, usarSaldo] = useState("");
   const [abono, abonar] = useState("");
   const [metodo, medio] = useState<Metodo>("Efectivo");
   const [destino, elegir] = useState<Destino>("Vueltas");
@@ -56,43 +59,67 @@ export function Caja({
   const cuotas = disponibles.filter((_, i) => items.includes(i));
   const total = cuotas.reduce((s, c) => s + c.valor, 0);
   const recibido = leer(efectivo);
-  const objetivo = abono === "" ? Math.min(recibido, total) : leer(abono);
-  const lineas = distribuir(cuotas, objetivo).map((l, i) => ({
+  const disponible = t.credito ?? 0;
+  const usado = leer(saldo);
+  const maximo = Math.min(disponible, total);
+  const fondos = recibido + usado;
+  const objetivo = abono === "" ? Math.min(fondos, total) : leer(abono);
+  const lineas = distribuir(
+    cuotas,
+    Number.isSafeInteger(objetivo) ? objetivo : 0,
+  ).map((l, i) => ({
     ...l,
     abono: ajustes ? leer(ajustes[i]) : l.abono,
   }));
   const suma = lineas.reduce((s, l) => s + l.abono, 0);
-  const opcion = objetivo < total ? "Vueltas" : destino;
-  const error = !recibido
-    ? "Escribe el dinero recibido en pesos enteros."
-    : !objetivo || objetivo > total || objetivo > recibido
-      ? "El abono debe ser positivo y no superar lo recibido ni la deuda seleccionada."
-      : lineas.some(
-            (l, i) =>
-              l.abono > l.valor || (ajustes && !/^\d+$/.test(ajustes[i])),
-          )
-        ? "Revisa cada cuota. Usa cero si no vas a abonarle o un valor hasta su saldo."
-        : suma !== objetivo
-          ? "Distribuiste " +
-            cop(suma) +
-            ". La suma debe ser " +
-            cop(objetivo) +
-            "."
-          : "";
-  const resumen = error ? null : calcular(lineas, recibido, objetivo, opcion);
+  const opcion = objetivo < total || usado ? "Vueltas" : destino;
+  const errorPago =
+    (saldo && !usado && saldo !== "0") || usado > maximo
+      ? "Usa hasta " + cop(maximo) + " de saldo a favor."
+      : (efectivo && !recibido && efectivo !== "0") ||
+          !fondos ||
+          !Number.isSafeInteger(fondos)
+        ? "Escribe un importe válido en pesos enteros."
+        : usado && recibido && usado >= objetivo
+          ? "Si el saldo cubre el abono, deja el dinero recibido en cero."
+          : !objetivo ||
+              objetivo > total ||
+              objetivo > fondos ||
+              usado > objetivo
+            ? "El abono debe cubrir el saldo usado sin superar la deuda ni los fondos disponibles."
+            : "";
+  const error =
+    errorPago ||
+    (lineas.some(
+      (l, i) => l.abono > l.valor || (ajustes && !/^\d+$/.test(ajustes[i])),
+    )
+      ? "Revisa cada cuota. Usa cero si no vas a abonarle o un valor hasta su saldo."
+      : suma !== objetivo
+        ? "Distribuiste " +
+          cop(suma) +
+          ". La suma debe ser " +
+          cop(objetivo) +
+          "."
+        : "");
+  const resumen = error
+    ? null
+    : calcular(lineas, recibido, objetivo, opcion, usado);
   const pasos = ["Cuotas", "Pago", "Reparto", "Revisión"];
   const titulos = [
     "Elige las cuotas",
-    "¿Cuánto recibiste?",
+    disponible ? "¿Cómo quieres pagar?" : "¿Cuánto recibiste?",
     "Distribuye el abono",
     "Revisa el cobro",
   ];
-  const importeValido =
-    recibido > 0 && objetivo > 0 && objetivo <= total && objetivo <= recibido;
+  const importeValido = !errorPago;
   const invalido = paso === 0 ? !total : paso === 1 ? !importeValido : !!error;
-  const extra = recibido - objetivo;
+  const extra = fondos - objetivo;
   const aviso =
-    paso === 1 && efectivo && !importeValido ? error : paso === 2 ? error : "";
+    paso === 1 && (efectivo || saldo || abono) && !importeValido
+      ? error
+      : paso === 2
+        ? error
+        : "";
   async function continuar() {
     if (invalido || enviando.current) return;
     if (paso < 3) {
@@ -113,6 +140,7 @@ export function Caja({
           recibido,
           objetivo,
           destino: opcion,
+          ...(usado ? { usado } : {}),
         });
         if (resultado.ok) {
           alConfirmar();
@@ -139,6 +167,7 @@ export function Caja({
         objetivo,
         opcion,
         new Date(),
+        usado,
       ),
     );
   }
@@ -220,23 +249,57 @@ export function Caja({
       )}
       {paso === 1 && (
         <>
-          <label className="campo">
-            Método de pago
-            <select
-              value={metodo}
-              onChange={(e) => medio(e.target.value as Metodo)}
-            >
-              {["Efectivo", "Nequi", "Transferencia"].map((m) => (
-                <option key={m}>{m}</option>
-              ))}
-            </select>
-          </label>
+          {disponible > 0 && (
+            <div className="campo">
+              <label htmlFor="usar-saldo">
+                Saldo a favor disponible: {cop(disponible)}
+              </label>
+              <div className="flex gap-2 items-center">
+                <input
+                  id="usar-saldo"
+                  aria-label="Saldo a favor a usar"
+                  className="min-w-0 flex-1"
+                  inputMode="numeric"
+                  autoComplete="off"
+                  placeholder="0"
+                  value={saldo}
+                  onChange={(e) => {
+                    usarSaldo(e.target.value);
+                    ajustar(null);
+                  }}
+                />
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() => {
+                    usarSaldo(usado === maximo ? "" : String(maximo));
+                    ajustar(null);
+                  }}
+                >
+                  {usado === maximo ? "Quitar" : "Usar máximo"}
+                </Button>
+              </div>
+            </div>
+          )}
+          {(!usado || usado < total || recibido > 0) && (
+            <label className="campo">
+              Método de pago
+              <select
+                value={metodo}
+                onChange={(e) => medio(e.target.value as Metodo)}
+              >
+                {["Efectivo", "Nequi", "Transferencia"].map((m) => (
+                  <option key={m}>{m}</option>
+                ))}
+              </select>
+            </label>
+          )}
           <label className="campo">
             Dinero recibido (COP)
             <input
               inputMode="numeric"
               autoComplete="off"
-              placeholder="Ej. 100000"
+              placeholder={usado ? "0" : "Ej. 100000"}
               value={efectivo}
               onChange={(e) => {
                 dinero(e.target.value);
@@ -245,10 +308,10 @@ export function Caja({
             />
           </label>
           <label className="campo">
-            Valor a abonar (COP)
+            {usado ? "Abono total con saldo (COP)" : "Valor a abonar (COP)"}
             <input
               inputMode="numeric"
-              placeholder={String(Math.min(recibido, total))}
+              placeholder={String(Math.min(fondos, total))}
               value={abono}
               onChange={(e) => {
                 abonar(e.target.value);
@@ -256,7 +319,7 @@ export function Caja({
               }}
             />
           </label>
-          {importeValido && extra > 0 && objetivo === total ? (
+          {!usado && importeValido && extra > 0 && objetivo === total ? (
             <label className="campo">
               Excedente de {cop(extra)}
               <select
@@ -272,7 +335,11 @@ export function Caja({
             <p className="pista">
               {importeValido && extra > 0
                 ? "Vueltas " + cop(extra)
-                : "Deja el abono vacío para aplicar hasta el total seleccionado."}
+                : usado
+                  ? "Para completar la selección faltan " +
+                    cop(Math.max(0, total - fondos)) +
+                    "."
+                  : "Deja el abono vacío para aplicar hasta el total seleccionado."}
             </p>
           )}
         </>
@@ -310,7 +377,8 @@ export function Caja({
       {paso === 3 && resumen && (
         <>
           <p className="pista">
-            Forma de pago: {metodo}
+            Forma de pago: {recibido ? metodo : "Saldo a favor"}
+            {usado > 0 && recibido > 0 && " + saldo a favor"}
             {!produccion &&
               (persistente
                 ? " · Práctica"
@@ -331,9 +399,20 @@ export function Caja({
             <p>
               Vueltas <b>{cop(resumen.vueltas)}</b>
             </p>
-            <p>
-              Saldo a favor generado <b>{cop(resumen.credito)}</b>
-            </p>
+            {usado ? (
+              <>
+                <p>
+                  Saldo a favor usado <b>{cop(usado)}</b>
+                </p>
+                <p>
+                  Saldo a favor restante <b>{cop(disponible - usado)}</b>
+                </p>
+              </>
+            ) : (
+              <p>
+                Saldo a favor generado <b>{cop(resumen.credito)}</b>
+              </p>
+            )}
             <p>
               Queda por pagar de la selección <b>{cop(total - objetivo)}</b>
             </p>
@@ -361,6 +440,7 @@ const fechaRecibo = (iso: string) =>
 const cuando = (iso: string) =>
   new Date(iso).toLocaleString("es-CO", { timeZone: "America/Bogota" });
 export function Comprobante({
+  historial,
   r,
   rol,
   revertir,
@@ -368,6 +448,7 @@ export function Comprobante({
   produccion = false,
   alAnular,
 }: {
+  historial: Recibo[];
   r: Recibo;
   rol: Rol;
   revertir: (motivo: string) => void;
@@ -396,6 +477,11 @@ export function Comprobante({
       return;
     }
     if (!persistente) {
+      const bloqueo = bloqueoSaldo(r, historial);
+      if (bloqueo) {
+        indicarFallo(bloqueo);
+        return;
+      }
       revertir(motivo);
       return;
     }
@@ -474,9 +560,23 @@ export function Comprobante({
             <p>
               Vueltas<b>{cop(r.vueltas)}</b>
             </p>
-            <p>
-              Saldo a favor<b>{cop(r.credito)}</b>
-            </p>
+            {r.consumos ? (
+              <>
+                <p>
+                  Saldo a favor usado<b>{cop(saldoUsado(r))}</b>
+                </p>
+                {r.consumos.map((c) => (
+                  <p key={c.numero}>
+                    Del recibo {c.numero}
+                    <b>{cop(c.importe)}</b>
+                  </p>
+                ))}
+              </>
+            ) : (
+              <p>
+                Saldo a favor generado<b>{cop(r.credito)}</b>
+              </p>
+            )}
           </div>
           {r.reverso ? (
             <p className="motivo">
@@ -553,6 +653,12 @@ export function Comprobante({
                         " Se retirarán " +
                           cop(r.credito) +
                           " del saldo a favor."}{" "}
+                      {r.consumos &&
+                        "Se devolverán " +
+                          cop(saldoUsado(r)) +
+                          " al saldo a favor. Dinero a devolver: " +
+                          cop(r.recibido - r.vueltas) +
+                          ". "}
                       El recibo quedará marcado como anulado.
                     </p>
                     {fallo && (

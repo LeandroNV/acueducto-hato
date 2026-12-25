@@ -1,5 +1,5 @@
 import { z } from "zod";
-import type { Metodo, Recibo } from "./dominio";
+import type { Recibo } from "./dominio";
 import { categoriasEgreso, metodosEgreso, type Egreso } from "./egresos";
 import { fechaBogota } from "./tarifas";
 import { proyectarRecaudos, type OperadoresRecibo } from "./reporte-recaudos";
@@ -29,7 +29,7 @@ export type MovimientoBalance = {
   registrado: string;
   tipo: "Recaudo" | "Anulación de recaudo" | "Egreso" | "Anulación de egreso";
   concepto: string;
-  metodo: Metodo;
+  metodo: Recibo["metodo"];
   valor: number;
   categoria?: (typeof categoriasEgreso)[number];
   actor?: string;
@@ -51,17 +51,19 @@ export function movimientosBalance(
     },
     operadores,
   );
-  const movimientos: MovimientoBalance[] = recaudos.movimientos.map((m) => ({
-    id: m.numero,
-    dia: fechaBogota(new Date(m.fecha)),
-    registrado: m.fecha,
-    tipo: m.tipo === "Cobro" ? "Recaudo" : "Anulación de recaudo",
-    concepto: m.titular,
-    metodo: m.metodo,
-    valor: m.neto,
-    actor: m.operador,
-    motivo: m.motivo,
-  }));
+  const movimientos: MovimientoBalance[] = recaudos.movimientos
+    .filter((m) => m.neto !== 0)
+    .map((m) => ({
+      id: m.numero,
+      dia: fechaBogota(new Date(m.fecha)),
+      registrado: m.fecha,
+      tipo: m.tipo === "Cobro" ? "Recaudo" : "Anulación de recaudo",
+      concepto: m.titular,
+      metodo: m.metodo,
+      valor: m.neto,
+      actor: m.operador,
+      motivo: m.motivo,
+    }));
   for (const e of egresos) {
     movimientos.push({
       id: e.intento,

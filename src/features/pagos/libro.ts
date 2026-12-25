@@ -1,4 +1,4 @@
-import type { Recibo } from "./dominio";
+import { saldoUsado, type Recibo } from "./dominio";
 import type { TipoMovimiento } from "./movimiento";
 
 type Dato = string | number;
@@ -30,7 +30,13 @@ export function asientosDe(
           motivo: reverso.motivo,
         },
       },
-      ...movimientoSaldo(r, intento, reverso.fecha, -r.credito, "reverso"),
+      ...movimientoSaldo(
+        r,
+        intento,
+        reverso.fecha,
+        saldoUsado(r) - r.credito,
+        "reverso",
+      ),
     ];
   }
 
@@ -87,7 +93,7 @@ export function asientosDe(
         },
       };
     }),
-    ...movimientoSaldo(r, intento, r.fecha, r.credito, "abono"),
+    ...movimientoSaldo(r, intento, r.fecha, r.credito - saldoUsado(r), "abono"),
   ];
 }
 

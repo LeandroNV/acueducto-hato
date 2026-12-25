@@ -269,6 +269,7 @@ export function Mas({
             >
               {visibles.map((r) => (
                 <Comprobante
+                  historial={recibos}
                   key={r.numero}
                   r={r}
                   persistente={persistente}

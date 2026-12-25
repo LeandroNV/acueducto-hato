@@ -57,6 +57,7 @@ export function calcular(
   recibido: number,
   objetivo: number,
   destino: Destino,
+  usado = 0,
 ) {
   const claves = new Set<string>();
   const aplicado = lineas.reduce((s, c) => {
@@ -66,9 +67,16 @@ export function calcular(
     claves.add(k);
     return pesos(s + c.abono);
   }, 0);
-  if (!aplicado || aplicado !== pesos(objetivo) || aplicado > pesos(recibido))
+  if (
+    !aplicado ||
+    aplicado !== pesos(objetivo) ||
+    pesos(usado) > aplicado ||
+    aplicado - usado > pesos(recibido)
+  )
     throw Error("Revisa el importe y la distribución");
-  const extra = recibido - aplicado;
+  const extra = recibido - (aplicado - usado);
+  if (usado && (destino !== "Vueltas" || (usado === aplicado && recibido > 0)))
+    throw Error("Revisa el saldo a favor y el dinero recibido");
   if (
     extra &&
     destino === "Saldo a favor" &&
@@ -86,12 +94,61 @@ export type Recibo = ReturnType<typeof calcular> & {
   numero: string;
   id: string;
   nombre: string;
-  metodo: Metodo;
+  metodo: Metodo | "Saldo a favor";
+  consumos?: { numero: string; importe: number }[];
   lineas: Linea[];
   fecha: string;
   rol: Rol;
   reverso?: { motivo: string; fecha: string; rol: Rol };
 };
+export function saldoUsado(r: Recibo) {
+  return r.consumos?.reduce((s, c) => pesos(s + pesos(c.importe)), 0) ?? 0;
+}
+
+// El crédito pertenece al titular y conserva la referencia al recibo de origen.
+export function consumirSaldo(
+  prev: Iterable<Recibo>,
+  id: string,
+  importe: number,
+) {
+  let falta = pesos(importe);
+  const disponibles = new Map<string, number>();
+  const gastado = new Map<string, number>();
+  for (const r of prev) {
+    if (r.id !== id || r.reverso) continue;
+    if (r.credito) disponibles.set(r.numero, r.credito);
+    for (const c of r.consumos ?? [])
+      gastado.set(c.numero, pesos((gastado.get(c.numero) ?? 0) + c.importe));
+  }
+  const consumos: NonNullable<Recibo["consumos"]> = [];
+  for (const [numero, valor] of [...disponibles].sort(([a], [b]) =>
+    a.localeCompare(b, "es", { numeric: true }),
+  )) {
+    if (!falta) break;
+    const parte = Math.min(falta, pesos(valor - (gastado.get(numero) ?? 0)));
+    if (parte) consumos.push({ numero, importe: parte });
+    falta -= parte;
+  }
+  if (falta) throw Error("El saldo cambió");
+  return consumos;
+}
+
+export function bloqueoSaldo(r: Recibo, historial: Iterable<Recibo>) {
+  if (r.credito)
+    for (const pago of historial) {
+      if (
+        !pago.reverso &&
+        pago.id === r.id &&
+        pago.consumos?.some((c) => c.numero === r.numero)
+      )
+        return (
+          "El recibo " +
+          pago.numero +
+          " usó este saldo a favor. Anula primero ese pago."
+        );
+    }
+}
+
 export function registrar(
   prev: Recibo[],
   rol: Rol,
@@ -102,6 +159,7 @@ export function registrar(
   objetivo: number,
   destino: Destino,
   ahora: Date,
+  usado = 0,
 ): Recibo {
   if (!cobra(rol)) throw Error("Sin permiso para cobrar");
   for (const l of lineas) {
@@ -115,7 +173,8 @@ export function registrar(
     )
       throw Error("El saldo cambió");
   }
-  const importes = calcular(lineas, recibido, objetivo, destino);
+  const importes = calcular(lineas, recibido, objetivo, destino, usado);
+  const consumos = usado ? consumirSaldo(prev, t.id, usado) : undefined;
   const anio = new Intl.DateTimeFormat("es-CO", {
     timeZone: "America/Bogota",
     year: "numeric",
@@ -126,7 +185,8 @@ export function registrar(
     numero: anio + "-" + String(n).padStart(6, "0"),
     id: t.id,
     nombre: t.nombre,
-    metodo,
+    metodo: recibido ? metodo : "Saldo a favor",
+    ...(consumos ? { consumos } : {}),
     lineas: lineas
       .filter((l) => l.abono)
       .map(({ punto, anio, valor, abono, cargoId, concepto }) => ({
@@ -145,7 +205,10 @@ export function anular(
   rol: Rol,
   motivo: string,
   ahora: Date,
+  historial: Iterable<Recibo> = [],
 ): Recibo {
+  const bloqueo = bloqueoSaldo(r, historial);
+  if (bloqueo) throw Error(bloqueo);
   if (
     !anula(rol) ||
     r.reverso ||
@@ -191,9 +254,11 @@ function importePendiente(
 }
 export function aplicar(t: Titular, recibos: Recibo[]): Titular {
   const propios = recibos.filter((r) => r.id === t.id);
-  const credito = propios.reduce(
-    (s, r) => (r.reverso ? s : pesos(s + r.credito)),
-    0,
+  const credito = pesos(
+    propios.reduce(
+      (s, r) => (r.reverso ? s : s + r.credito - saldoUsado(r)),
+      0,
+    ),
   );
   const pagos = new Map<string, { recibo: Recibo; linea: Linea }[]>();
   for (const recibo of propios) {

@@ -11,7 +11,14 @@ import { leerBaseTitularProduccion } from "@/infraestructura/appwrite/padron-pro
 import { proyectoProduccion } from "@/features/acceso/entorno";
 import { aplicarProduccion } from "@/features/titulares/proyeccion-puntos";
 import { adjuntarCargos } from "./cargos";
-import { anula, anular, aplicar, cobra, registrar } from "./dominio";
+import {
+  anula,
+  anular,
+  bloqueoSaldo,
+  aplicar,
+  cobra,
+  registrar,
+} from "./dominio";
 import {
   solicitudAnulacion,
   solicitudCobro,
@@ -72,6 +79,7 @@ export async function confirmarCobro(datos: unknown): Promise<ResultadoCaja> {
               solicitud.objetivo,
               solicitud.destino,
               ahora,
+              solicitud.usado,
             ),
           };
         } catch (error) {
@@ -113,8 +121,16 @@ export async function confirmarAnulacion(
           throw new ConflictoCaja(
             "El recibo ya está anulado o no está disponible.",
           );
+        const bloqueo = bloqueoSaldo(recibo, recibos);
+        if (bloqueo) throw new ConflictoCaja(bloqueo);
         return {
-          recibo: anular(recibo, actor.rol, solicitud.motivo, new Date()),
+          recibo: anular(
+            recibo,
+            actor.rol,
+            solicitud.motivo,
+            new Date(),
+            recibos,
+          ),
           puntos: [],
         };
       },

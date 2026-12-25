@@ -16,15 +16,18 @@ const linea = z
   })
   .refine((l) => (l.cargoId ? !!l.concepto : l.punto > 0 && !l.concepto));
 
-export const solicitudCobro = z.object({
-  intento: z.uuid(),
-  titular: z.string().min(1).max(36),
-  lineas: z.array(linea).min(1).max(96),
-  metodo: medio,
-  recibido: importe.positive(),
-  objetivo: importe.positive(),
-  destino: z.enum(["Vueltas", "Saldo a favor"]),
-});
+export const solicitudCobro = z
+  .object({
+    intento: z.uuid(),
+    titular: z.string().min(1).max(36),
+    lineas: z.array(linea).min(1).max(96),
+    metodo: medio,
+    recibido: importe,
+    usado: importe.optional(),
+    objetivo: importe.positive(),
+    destino: z.enum(["Vueltas", "Saldo a favor"]),
+  })
+  .refine((s) => s.recibido > 0 || s.usado === s.objetivo);
 
 export const solicitudAnulacion = z.object({
   intento: z.uuid(),
@@ -39,11 +42,15 @@ export const reciboGuardado: z.ZodType<Recibo> = z.object({
   numero,
   id: z.string().min(1),
   nombre: z.string().min(1),
-  metodo: medio,
+  metodo: z.union([medio, z.literal("Saldo a favor")]),
+  consumos: z
+    .array(z.object({ numero, importe: importe.positive() }))
+    .min(1)
+    .optional(),
   lineas: z.array(linea).min(1),
   fecha: z.iso.datetime(),
   rol,
-  recibido: importe.positive(),
+  recibido: importe,
   aplicado: importe.positive(),
   vueltas: importe,
   credito: importe,

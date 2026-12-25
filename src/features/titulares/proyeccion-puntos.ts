@@ -35,7 +35,13 @@ export function aplicarProduccion(
     });
     if (!lineas.length && r.id !== base.id) return [];
     return [
-      { ...r, id: base.id, credito: r.id === base.id ? r.credito : 0, lineas },
+      {
+        ...r,
+        id: base.id,
+        credito: r.id === base.id ? r.credito : 0,
+        consumos: r.id === base.id ? r.consumos : undefined,
+        lineas,
+      },
     ];
   });
   return aplicar(conCargos, proyeccion);

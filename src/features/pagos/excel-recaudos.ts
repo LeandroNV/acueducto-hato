@@ -39,7 +39,7 @@ export function crearExcelRecaudos(
     [texto("Anulaciones contables"), pesos(t.revertido)],
     [texto("Movimiento neto"), pesos(t.neto)],
     [texto("Abonos netos"), pesos(t.aplicado)],
-    [texto("Saldo a favor neto"), pesos(t.credito)],
+    [texto("Variación del saldo a favor"), pesos(t.credito)],
     [texto("Cobros"), t.cobros],
     [texto("Anulaciones"), t.anulaciones],
     [],
@@ -72,7 +72,8 @@ export function crearExcelRecaudos(
       "Recibido (COP)",
       "Vueltas (COP)",
       "Abonado (COP)",
-      "Saldo a favor (COP)",
+      "Saldo generado (COP)",
+      "Saldo usado (COP)",
       "Neto (COP)",
       "Rol",
       "Identificador del operador",
@@ -87,7 +88,8 @@ export function crearExcelRecaudos(
       pesos(m.recibido),
       pesos(m.vueltas),
       pesos(m.aplicado),
-      pesos(m.credito),
+      pesos(m.credito + m.usado),
+      pesos(m.usado),
       pesos(m.neto),
       texto(m.rol),
       texto(m.operador ?? ""),
@@ -104,7 +106,7 @@ export function crearExcelRecaudos(
     {
       sheet: "Movimientos",
       data: detalle,
-      columns: [24, 20, 36, 16, 17, 20, 18, 20, 22, 20, 16, 38, 55].map(
+      columns: [24, 20, 36, 16, 17, 20, 18, 20, 24, 22, 20, 16, 38, 55].map(
         (width) => ({ width }),
       ),
       stickyRowsCount: 1,

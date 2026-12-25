@@ -1,8 +1,14 @@
 import { z } from "zod";
-import type { Metodo, Recibo, Rol } from "./dominio";
+import { saldoUsado, type Recibo, type Rol } from "./dominio";
 import { fechaBogota } from "./tarifas";
 
-export const metodos = ["Todos", "Efectivo", "Nequi", "Transferencia"] as const;
+export const metodos = [
+  "Todos",
+  "Efectivo",
+  "Nequi",
+  "Transferencia",
+  "Saldo a favor",
+] as const;
 export const tipos = ["Todos", "Cobros", "Anulaciones"] as const;
 export const filtrosRecaudos = z
   .object({
@@ -24,7 +30,8 @@ export type MovimientoRecaudo = {
   titular: string;
   fecha: string;
   tipo: "Cobro" | "Anulación";
-  metodo: Metodo;
+  metodo: Recibo["metodo"];
+  usado: number;
   rol: Rol;
   operador?: string;
   motivo?: string;
@@ -83,7 +90,8 @@ export function proyectarRecaudos(
         recibido: signo * r.recibido,
         vueltas: signo * r.vueltas,
         aplicado: signo * r.aplicado,
-        credito: signo * r.credito,
+        credito: signo * (r.credito - saldoUsado(r)),
+        usado: signo * saldoUsado(r),
         neto: signo * (r.recibido - r.vueltas),
       });
     };
@@ -130,7 +138,7 @@ export function proyectarRecaudos(
     },
   );
   const porMetodo = metodos
-    .filter((m) => m !== "Todos")
+    .filter((m) => m !== "Todos" && m !== "Saldo a favor")
     .map((metodo) => ({
       metodo,
       neto: movimientos

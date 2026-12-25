@@ -3,7 +3,14 @@ import {
   reciboGuardado,
   type TipoMovimiento,
 } from "@/features/pagos/movimiento";
-import { anula, calcular, cobra, type Recibo } from "@/features/pagos/dominio";
+import {
+  anula,
+  calcular,
+  cobra,
+  consumirSaldo,
+  bloqueoSaldo,
+  type Recibo,
+} from "@/features/pagos/dominio";
 import { fechaBogota } from "@/features/pagos/tarifas";
 import { asientosDe } from "@/features/pagos/libro";
 import { mismoAsiento } from "./libro-remoto";
@@ -77,8 +84,20 @@ export function proyectarLibro(
         }
         ids[linea.punto - 1] = linea.punto_id;
       }
+      const movimiento = porTabla.movimientos_saldo?.get(numero + "-abono");
+      const usado =
+        movimiento && movimiento.importe < 0 ? -movimiento.importe : 0;
       const r = reciboGuardado.parse({
         ...cabecera,
+        ...(usado
+          ? {
+              consumos: consumirSaldo(
+                recibos.values(),
+                cabecera.titular_id,
+                usado,
+              ),
+            }
+          : {}),
         id: cabecera.titular_id,
         numero,
         lineas: lineas.map((l) => ({
@@ -98,15 +117,25 @@ export function proyectarLibro(
         r.recibido,
         r.aplicado,
         r.credito ? "Saldo a favor" : "Vueltas",
+        usado,
       );
-      if (calculado.credito !== r.credito || calculado.vueltas !== r.vueltas)
+      if (
+        (r.recibido === 0) !== (r.metodo === "Saldo a favor") ||
+        calculado.credito !== r.credito ||
+        calculado.vueltas !== r.vueltas
+      )
         throw Error("Importes inconsistentes en el recibo");
       verificar(e, r, ids);
       recibos.set(numero, r);
     } else {
       const previo = recibos.get(numero);
       const reverso = porTabla.anulaciones.get(numero);
-      if (!previo || previo.reverso || !reverso)
+      if (
+        !previo ||
+        previo.reverso ||
+        !reverso ||
+        bloqueoSaldo(previo, recibos.values())
+      )
         throw Error("Anulación contable inválida");
       const r = reciboGuardado.parse({
         ...previo,

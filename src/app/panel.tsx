@@ -562,7 +562,7 @@ export default function Panel({
             revertir={(r, motivo) =>
               guardar(
                 recibos.map((x) =>
-                  x === r ? anular(x, rol, motivo, new Date()) : x,
+                  x === r ? anular(x, rol, motivo, new Date(), recibos) : x,
                 ),
               )
             }
