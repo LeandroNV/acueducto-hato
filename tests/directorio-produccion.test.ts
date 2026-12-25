@@ -3,6 +3,7 @@ import assert from "node:assert/strict";
 import {
   paginaDirectorio,
   catalogoDirectorio,
+  idsPorDocumento,
   paginaCatalogo,
   proyectarTitularHistorico,
   type CuotaHistorica,
@@ -119,6 +120,10 @@ test("el catálogo completo permite buscar y paginar sin alterar los totales", (
     ],
   }));
   const catalogo = catalogoDirectorio(titulares, 65000);
+  assert.ok(catalogo.titulares.every((t) => !("documento" in t)));
+  const ids = idsPorDocumento(titulares, "1234.567-89");
+  assert.deepEqual(ids, ["122"]);
+  assert.deepEqual(idsPorDocumento(titulares, "1234"), []);
   assert.equal(catalogo.titulares.length, 122);
   assert.equal(catalogo.totales.pendientes, 44);
   const porNombre = paginaCatalogo(catalogo, {
@@ -128,13 +133,16 @@ test("el catálogo completo permite buscar y paginar sin alterar los totales", (
   assert.equal(porNombre.resultados, 1);
   assert.equal(porNombre.titulares[0].id, "122");
   assert.equal(
-    paginaCatalogo(catalogo, { busqueda: "1234.567-89", filtro: "Todos" })
+    paginaCatalogo(catalogo, { busqueda: "1234.567-89", filtro: "Todos" }, ids)
       .resultados,
     1,
   );
   assert.equal(
-    paginaCatalogo(catalogo, { busqueda: "123456789", filtro: "Pendientes" })
-      .resultados,
+    paginaCatalogo(
+      catalogo,
+      { busqueda: "123456789", filtro: "Pendientes" },
+      ids,
+    ).resultados,
     0,
   );
   assert.deepEqual(porNombre.totales, catalogo.totales);

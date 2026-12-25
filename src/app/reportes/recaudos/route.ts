@@ -28,7 +28,7 @@ export async function GET(request: Request) {
   try {
     const { recibos, operadores } = await leerCaja();
     const entorno =
-      config()?.project === proyectoProduccion ? "Producción" : "Desarrollo";
+      config()?.project === proyectoProduccion ? "Acueducto Hato" : "Práctica";
     const reporte = proyectarRecaudos(recibos, entrada.data, operadores);
     const archivo = await crearExcelRecaudos(reporte, entrada.data, entorno);
     return new Response(new Uint8Array(archivo), {

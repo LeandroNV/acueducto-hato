@@ -146,7 +146,12 @@ export function anular(
   motivo: string,
   ahora: Date,
 ): Recibo {
-  if (!anula(rol) || r.reverso || !motivo.trim())
+  if (
+    !anula(rol) ||
+    r.reverso ||
+    !motivo.trim() ||
+    ahora.getTime() < Date.parse(r.fecha)
+  )
     throw Error("Anulación no permitida");
   return {
     ...r,

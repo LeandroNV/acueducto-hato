@@ -2,6 +2,19 @@
   "database_id": "acueducto",
   "tables": [
     {
+      "database_id": "acueducto",
+      "table_id": "control_acceso",
+      "name": "Control de acceso",
+      "enabled": false,
+      "permissions": [],
+      "row_security": false,
+      "columns": [
+        { "key": "version", "type": "varchar", "size": 36, "required": true },
+        { "key": "estado", "type": "mediumtext", "required": true }
+      ],
+      "indexes": []
+    },
+    {
       "table_id": "titulares",
       "name": "Titulares",
       "columns": [

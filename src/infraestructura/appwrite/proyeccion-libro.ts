@@ -3,7 +3,8 @@ import {
   reciboGuardado,
   type TipoMovimiento,
 } from "@/features/pagos/movimiento";
-import { calcular, type Recibo } from "@/features/pagos/dominio";
+import { anula, calcular, cobra, type Recibo } from "@/features/pagos/dominio";
+import { fechaBogota } from "@/features/pagos/tarifas";
 import { asientosDe } from "@/features/pagos/libro";
 import { mismoAsiento } from "./libro-remoto";
 
@@ -25,6 +26,7 @@ export function proyectarLibro(
     ]),
   );
   const recibos = new Map<string, Recibo>();
+  const consecutivos = new Map<string, number>();
   const comprobados = new Set<string>();
   const aplicaciones = new Map<string, Fila[]>();
   for (const fila of [
@@ -85,6 +87,12 @@ export function proyectarLibro(
         })),
         fecha: new Date(cabecera.fecha).toISOString(),
       });
+      const anio = fechaBogota(new Date(r.fecha)).slice(0, 4);
+      const siguiente = (consecutivos.get(anio) ?? 0) + 1;
+      if (numero !== anio + "-" + String(siguiente).padStart(6, "0"))
+        throw Error("Consecutivo anual inconsistente");
+      consecutivos.set(anio, siguiente);
+      if (!cobra(r.rol)) throw Error("Rol de cobro no autorizado");
       const calculado = calcular(
         r.lineas,
         r.recibido,
@@ -104,6 +112,13 @@ export function proyectarLibro(
         ...previo,
         reverso: { ...reverso, fecha: new Date(reverso.fecha).toISOString() },
       });
+      if (
+        !r.reverso ||
+        !anula(r.reverso.rol) ||
+        !r.reverso.motivo.trim() ||
+        Date.parse(r.reverso.fecha) < Date.parse(previo.fecha)
+      )
+        throw Error("Reverso sin autorización, motivo o fecha válida");
       verificar(e, r);
       recibos.set(numero, r);
     }

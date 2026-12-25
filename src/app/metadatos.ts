@@ -9,9 +9,12 @@ export async function metadatosEntorno() {
     process.env.HATO_MODO !== "appwrite"
       ? "Demostración"
       : proyecto === proyectoProduccion
-        ? "Producción"
+        ? ""
         : proyecto === proyectoDev
-          ? "Desarrollo"
+          ? "Práctica"
           : "Acceso";
-  return { title: `Acueducto Hato · ${entorno}`, robots: { index: false } };
+  return {
+    title: entorno ? `Acueducto Hato · ${entorno}` : "Acueducto Hato",
+    robots: { index: false },
+  };
 }

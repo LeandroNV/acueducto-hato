@@ -1,0 +1,17 @@
+{
+  "database_id": "acueducto",
+  "tables": [
+    {
+      "table_id": "control_acceso_dev",
+      "name": "Control de acceso",
+      "enabled": false,
+      "permissions": [],
+      "row_security": false,
+      "columns": [
+        { "key": "version", "type": "varchar", "size": 36, "required": true },
+        { "key": "estado", "type": "mediumtext", "required": true }
+      ],
+      "indexes": []
+    }
+  ]
+}

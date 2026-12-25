@@ -44,7 +44,7 @@ export async function GET(request: Request) {
     const archivo = await crearExcelBalance(
       informe,
       rango,
-      config()?.project === proyectoProduccion ? "Producción" : "Desarrollo",
+      config()?.project === proyectoProduccion ? "Acueducto Hato" : "Práctica",
       cierre,
     );
     return new Response(new Uint8Array(archivo), {

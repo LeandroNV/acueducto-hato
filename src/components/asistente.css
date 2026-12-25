@@ -38,6 +38,7 @@ html:has(.asistente[open]) {
   background: var(--fondo);
   color: white;
   padding: 1rem var(--pad);
+  padding-top: max(1rem, env(safe-area-inset-top));
 }
 .identidad,
 .cliente {

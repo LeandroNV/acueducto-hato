@@ -34,6 +34,7 @@ async function ContenidoAcceso({
   await connection();
   const [rol, params] = await Promise.all([perfil(), searchParams]);
   if (rol && rol !== "denegado") redirect("/");
+  const cfg = config();
   const aviso = params.revocacion === "pendiente";
   return (
     <main className="acceso">
@@ -47,12 +48,13 @@ async function ContenidoAcceso({
       </div>
       <section>
         <h2>Acceso del personal</h2>
-        {config()?.project === proyectoProduccion && (
-          <p className="pista">Producción · Consulta privada</p>
+        {cfg && cfg.project !== proyectoProduccion && (
+          <p className="pista">Práctica con datos ficticios</p>
         )}
         {aviso && (
           <p role="alert">
-            Sesión local cerrada. No se pudo confirmar el cierre en Appwrite.
+            Cerraste sesión en este dispositivo. No se pudo confirmar el cierre
+            en el servidor.
           </p>
         )}
         {rol === "denegado" ? (
@@ -63,11 +65,11 @@ async function ContenidoAcceso({
             </p>
             <Button type="submit">Cerrar sesión</Button>
           </form>
-        ) : config() ? (
-          <Formulario porUsuario={config()?.project === proyectoProduccion} />
+        ) : cfg ? (
+          <Formulario porUsuario={cfg.project === proyectoProduccion} />
         ) : (
           <>
-            <p>El acceso del personal está pendiente de configuración.</p>
+            <p>El acceso no está disponible. Inténtalo de nuevo más tarde.</p>
             {!process.env.HATO_MODO || process.env.HATO_MODO === "demo" ? (
               <Link href="/">Volver a la demostración</Link>
             ) : null}

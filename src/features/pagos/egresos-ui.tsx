@@ -435,7 +435,7 @@ export function GestionEgresos({
       </div>
       {!cargando && !problema && !disponible && (
         <p className="aviso">
-          El registro de egresos aún no está habilitado en este entorno.
+          El registro de egresos está desactivado.
         </p>
       )}
       {mensaje && (

@@ -26,7 +26,7 @@ export async function GET(request: Request) {
     const { recibos, egresos, operadores, aperturaCaja } = await leerCaja();
     if (!egresos.disponibles) throw Error("Historial no disponible");
     const entorno =
-      config()?.project === proyectoProduccion ? "Producción" : "Desarrollo";
+      config()?.project === proyectoProduccion ? "Acueducto Hato" : "Práctica";
     const archivo = await crearExcelBalance(
       proyectarBalance(
         recibos,

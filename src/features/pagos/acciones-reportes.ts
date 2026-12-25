@@ -50,7 +50,7 @@ export async function consultarBalance(datos: unknown) {
     if (!egresos.disponibles)
       return {
         ok: false as const,
-        mensaje: "El historial de egresos no está disponible en este entorno.",
+        mensaje: "El historial de egresos no está disponible.",
       };
     const produccion = config()?.project === proyectoProduccion;
     return {

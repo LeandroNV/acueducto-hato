@@ -1,5 +1,31 @@
 # Acceso del personal
 
+## Protección del navegador
+
+Las rutas de Next aplican las cabeceras definidas en `next.config.ts`. El navegador accede al servidor de la aplicación y este se comunica con Appwrite. La política impide incrustar la aplicación en marcos, enviar formularios a otros orígenes o cargar scripts externos. Los reportes privados mantienen su propio control de acceso y caché.
+
+El prerenderizado parcial de Next 16.5.2 requiere permitir los scripts integrados en la página con esta configuración. La política permite también estilos integrados y prohíbe atributos de eventos en HTML. Evitar insertar HTML de usuarios. Solo el modo de desarrollo permite `unsafe-eval` y las conexiones WebSocket locales para recarga.
+
+Antes de publicar, comprobar que el dominio definitivo sirve exclusivamente por HTTPS y que el proveedor conserva las cabeceras. HSTS dura un año para ese host, sin extenderse a subdominios. La prueba local sobre HTTP comprueba la cabecera, pero no el cumplimiento de HSTS por el navegador.
+
+Usar `npm ci` para instalaciones reproducibles. Revisar `npm audit --omit=dev` y `npm audit` al actualizar dependencias. Verificar la compilación y ejecutar las pruebas de navegador contra la demo antes de publicar.
+
+## Protección de la instancia local
+
+El proceso Node reserva cada intento antes de contactar con Appwrite. Por cuenta normalizada, el quinto intento sin éxito inicia una pausa de un minuto. Los siguientes elevan la pausa a 2, 4, 8 y 15 minutos como máximo. El contador se olvida después de 30 minutos sin nuevos intentos admitidos o al ingresar correctamente. Los fallos de conexión también cuentan. Se admiten hasta 40 solicitudes de autenticación por minuto en toda la instancia.
+
+La cookie segura contiene un identificador aleatorio. El secreto de Appwrite permanece en memoria del servidor. La sesión vence a los 30 minutos sin actividad comunicada o antes si vence en Appwrite. El navegador agrupa la actividad en intervalos de 15 segundos, avisa dos minutos antes y permite continuar. Las consultas de estado por sí solas no prolongan la sesión. El servidor invalida la sesión local antes de intentar revocarla en Appwrite.
+
+El reinicio de Node elimina sesiones y contadores locales. Los operadores deben volver a ingresar. Un cierre abrupto puede dejar sesiones remotas hasta su vencimiento. No compartir secretos con la demo.
+
+## Sesiones compartidas en Vercel
+
+El servidor usa el modo compartido cuando VERCEL vale 1 o HATO_SESIONES vale compartidas. En producción se usa la tabla privada control_acceso de acueducto y en el proyecto Dev se usa control_acceso_dev. Ambas permanecen deshabilitadas para clientes, sin permisos públicos ni acceso por fila. Los registros sesiones e intentos se inicializan en el primer uso. Una actualización exige la versión previamente leída y vuelve a calcular el cambio si otra instancia se adelantó. Si el almacén falla, el servidor deniega el acceso sin recurrir a la memoria local.
+
+La cookie HttpOnly contiene un valor aleatorio de 32 bytes por sesión. El servidor lo usa para descifrar el secreto de Appwrite con AES-256-GCM. El registro solo almacena el índice derivado, el secreto cifrado, una referencia y los vencimientos. Los contadores identifican la cuenta con un HMAC. Se conserva la pausa progresiva y el límite global de 40 intentos por minuto entre instancias. El servidor comprueba el vencimiento en cada lectura sin depender de temporizadores. Un registro vencido se retira al consultarlo o al iniciar otra sesión. La revocación en Appwrite se intenta al cerrar o consultar una sesión vencida con su cookie. En una restauración del libro, mantener el servicio cerrado y reinicializar el control de sesiones antes de aceptar accesos.
+
+Configurar APPWRITE_SESSION_KEY, APPWRITE_ROWS_READ_KEY y APPWRITE_ROWS_WRITE_KEY como variables sensibles del servidor en Production. Se necesita escritura para el control de sesiones incluso en modo consulta. Mantener HATO_PRODUCCION_COBROS ausente para que la caja siga deshabilitada. Tras cambiar variables, volver a desplegar. Comprobar el acceso desde dos dispositivos, el cierre independiente, el vencimiento y la renovación antes de habilitar cobros.
+
 La aplicación se inicia en modo demo con personas ficticias y cobros en memoria. El selector de roles existe solo para practicar. El modo Appwrite permite caja persistente con datos ficticios en Acueducto Hato Dev y consulta privada de la apertura conciliada en Acueducto Hato Producción.
 
 ## Activación en desarrollo
@@ -21,7 +47,9 @@ El proyecto principal tiene su padrón importado y una apertura conciliada. El m
 
 Para la primera verificación de producción, configurar exclusivamente `APPWRITE_ENDPOINT=https://nyc.cloud.appwrite.io/v1`, `APPWRITE_PROJECT_ID=6b22e61c00061def4a46`, `APPWRITE_DATABASE_ID=acueducto`, `APPWRITE_TEAM_ID=personal`, `HATO_MODO=appwrite` y claves distintas de producción con scopes `sessions.write` y `rows.read`. Mantener `APPWRITE_ROWS_WRITE_KEY` ausente en esta etapa. La base permanece deshabilitada para clientes directos. El servidor verifica la pertenencia al equipo y el rol en cada consulta, además de verificar la apertura y que el libro operativo aún esté vacío.
 
-El directorio se filtra en servidor por nombre o documento y por saldo, con cursor estable por identificador y hasta veinte filas por respuesta. Las respuestas del listado solo contienen identificador, nombre, cantidad de puntos y saldo. La ficha se solicita aparte por identificador: incluye las anualidades históricas y los períodos exigibles, incluso para puntos retirados o con primera anualidad futura. No se envían al navegador el documento de búsqueda ni el padrón íntegro. El modo consulta no ofrece cobros, cargos, anulaciones o edición de tarifas.
+El directorio de producción precarga los resúmenes de todos los titulares (identificador, nombre, cantidad de puntos y saldo). Filtra nombres y estados localmente y presenta hasta veinte filas por página. La ficha se solicita aparte por identificador e incluye los períodos exigibles y las anualidades históricas. El modo consulta no ofrece cobros, cargos, anulaciones o edición de tarifas.
+
+La URL conserva solo el filtro de estado del directorio. Se ignora y se elimina el parámetro antiguo q al montar el panel. Los enlaces anteriores podrían permanecer en historiales ya guardados. Las cédulas del padrón no forman parte del catálogo ni de la ficha. En las sesiones autenticadas, el directorio y los traspasos consultan por POST tras una pausa de 280 ms cuando la búsqueda contiene dígitos. El servidor comprueba la sesión y devuelve únicamente los identificadores con documento completo coincidente. Se ignoran puntos, comas, espacios y guiones, conservando los ceros iniciales. El reporte de cartera también exige coincidencia completa del documento. La demo trabaja con datos ficticios locales.
 
 La verificación con cuentas reales empieza después de crear el equipo y sus membresías confirmadas. Antes de habilitar caja, integrar las operaciones del libro de producción en el cálculo y validar concurrencia, reintentos y roles. Si aparecen operaciones antes de esa integración, el directorio deja de mostrar los saldos de apertura para evitar presentar una cartera obsoleta.
 

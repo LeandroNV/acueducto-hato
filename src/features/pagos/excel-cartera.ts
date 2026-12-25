@@ -29,7 +29,7 @@ export function crearExcelCartera(
     [texto("Vencimiento"), texto(filtros.vencimiento)],
     [],
     cabecera(["Concepto", "Valor (COP)"]),
-    [texto("Cartera total del padrón"), pesos(reporte.saldoGlobal)],
+    [texto("Cartera total"), pesos(reporte.saldoGlobal)],
     [texto("Saldo filtrado"), pesos(reporte.total.saldo)],
     [texto("Anualidades vencidas"), pesos(reporte.total.vencido)],
     [texto("Anualidades no vencidas"), pesos(reporte.total.noVencido)],
@@ -51,7 +51,7 @@ export function crearExcelCartera(
     ],
     [
       texto(
-        "Vencimiento anual provisional: 31 de diciembre inclusive. Los cargos adicionales no tienen fecha de vencimiento definida.",
+        "Fecha de referencia para el vencimiento anual: 31 de diciembre inclusive. Los cargos adicionales no tienen fecha de vencimiento definida.",
       ),
     ],
   ];

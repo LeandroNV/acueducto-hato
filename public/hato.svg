@@ -1,0 +1,9 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512" width="512" height="512">
+  <rect width="512" height="512" fill="#073c40"/>
+  <path fill="#dbf4ad" d="M96 256a160 160 0 1 1 160 160H126a30 30 0 0 1-30-30Z"/>
+  <g stroke="#073c40" stroke-width="19" stroke-linecap="round" fill="none">
+    <path id="ola" d="M151 195q26 22 52 0t53 0 53 0 52 0"/>
+    <use href="#ola" y="59"/>
+    <use href="#ola" y="118"/>
+  </g>
+</svg>

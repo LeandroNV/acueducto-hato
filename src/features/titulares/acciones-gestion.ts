@@ -24,7 +24,7 @@ export async function guardarTitular(datos: unknown): Promise<ResultadoCaja> {
     config()?.project !== proyectoProduccion ||
     !cajaProduccionHabilitada()
   )
-    return { ok: false, mensaje: "Tu sesión no permite modificar el padrón." };
+    return { ok: false, mensaje: "Tu sesión no permite modificar los datos de titulares y puntos." };
   const entrada = solicitudPadron.safeParse(datos);
   if (!entrada.success)
     return { ok: false, mensaje: "Revisa los datos del titular." };

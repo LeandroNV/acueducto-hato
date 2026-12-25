@@ -27,7 +27,7 @@ export async function consultarRecibosProduccion(datos: unknown) {
   )
     return {
       ok: false as const,
-      mensaje: "Tu sesión no permite consultar los recibos de producción.",
+      mensaje: "Tu sesión no permite consultar los recibos.",
     };
   const entrada = solicitud.safeParse(datos);
   if (!entrada.success)

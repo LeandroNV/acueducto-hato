@@ -1,10 +1,32 @@
 "use server";
 
 import { z } from "zod";
+import { config, identidad } from "../acceso/sesion";
+import { proyectoProduccion } from "../acceso/entorno";
+import { leerPadronDev } from "@/infraestructura/appwrite/padron";
+import { leerCaja } from "@/infraestructura/appwrite/caja";
+import { idsPorDocumento } from "./directorio-produccion";
 import {
+  leerPadronActual,
   leerCatalogoProduccion,
   leerFichaProduccion,
 } from "@/infraestructura/appwrite/padron-produccion";
+
+export async function consultarDocumento(texto: unknown) {
+  const entrada = z.string().min(1).max(32).regex(/\d/).safeParse(texto);
+  if (!entrada.success) return null;
+  const actor = await identidad();
+  if (!actor || actor === "denegado") return null;
+  try {
+    const padron =
+      config()?.project === proyectoProduccion
+        ? await leerPadronActual((await leerCaja()).eventosPadron)
+        : await leerPadronDev();
+    return idsPorDocumento(padron.titulares, entrada.data);
+  } catch {
+    return null;
+  }
+}
 
 export async function consultarCatalogoProduccion() {
   try {

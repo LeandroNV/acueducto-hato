@@ -5,7 +5,8 @@ import { Waves } from "lucide-react";
 import { muestra } from "@/features/titulares/demo";
 import { salir } from "@/features/acceso/acciones";
 import { Button } from "@/components/ui/button";
-import { config, perfil } from "@/features/acceso/sesion";
+import { config, perfil, relojSesion } from "@/features/acceso/sesion";
+import { AvisoSesion } from "@/features/acceso/aviso-sesion";
 import { leerCatalogoProduccion } from "@/infraestructura/appwrite/padron-produccion";
 import {
   filtrosDesdeURL,
@@ -61,7 +62,7 @@ function CargaInicial() {
           </div>
         </div>
         <p role="status" className="resultados-directorio">
-          Cargando el padrón…
+          Cargando titulares…
         </p>
         <div className="carga-lista" aria-hidden="true">
           {Array.from({ length: 5 }, (_, i) => (
@@ -85,6 +86,20 @@ async function Contenido({
     return <Panel datos={muestra} filtrosIniciales={filtrosIniciales} />;
   const rol = await perfil();
   if (!rol || rol === "denegado") redirect("/acceso");
+  const sesion = await relojSesion();
+  if (!sesion) redirect("/acceso");
+  return (
+    <>
+      <AvisoSesion {...sesion} />
+      {await contenidoPrivado(rol, filtrosIniciales)}
+    </>
+  );
+}
+
+async function contenidoPrivado(
+  rol: Exclude<Awaited<ReturnType<typeof perfil>>, null | "denegado">,
+  filtrosIniciales: ReturnType<typeof filtrosDesdeURL>,
+) {
   if (config()?.project === proyectoProduccion) {
     const directorio = await leerCatalogoProduccion().catch(() => null);
     if (!directorio)
@@ -92,8 +107,8 @@ async function Contenido({
         <main>
           <h1>Consulta no disponible</h1>
           <p role="alert">
-            No se pudo consultar el padrón de producción. Vuelve a iniciar
-            sesión o reintenta.
+            No se pudo cargar la lista de titulares. Inténtalo de nuevo o vuelve
+            a iniciar sesión.
           </p>
           <form action={salir} className="mt-4">
             <Button type="submit" variant="outline">
@@ -120,10 +135,10 @@ async function Contenido({
   if (!lectura) {
     return (
       <main>
-        <h1>Padrón no disponible</h1>
+        <h1>Titulares no disponibles</h1>
         <p role="alert">
-          No se pudo consultar Appwrite Dev. Vuelve a cargar la página para
-          reintentar.
+          No se pudieron cargar los datos de práctica. Vuelve a cargar la página
+          para reintentar.
         </p>
       </main>
     );
@@ -132,10 +147,9 @@ async function Contenido({
   const recibos = caja.recibos;
   const datos = padron.titulares
     .map((t) => adjuntarCargos(t, caja.cargos))
-    .map(({ id, nombre, documento, puntos, registros }) => ({
+    .map(({ id, nombre, puntos, registros }) => ({
       id,
       nombre,
-      documento,
       puntos,
       registros,
     }));

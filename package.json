@@ -10,10 +10,10 @@
     "test": "tsx --test tests/*.test.ts"
   },
   "dependencies": {
-    "@fontsource-variable/nunito-sans": "latest",
+    "@fontsource-variable/nunito-sans": "5.3.1",
     "class-variance-authority": "^0.7.1",
     "clsx": "^2",
-    "lucide-react": "latest",
+    "lucide-react": "1.93.0",
     "next": "16.5.2",
     "node-appwrite": "33.0.0",
     "react": "^19.2.0",
@@ -24,8 +24,8 @@
     "zod": "^4"
   },
   "devDependencies": {
-    "@axe-core/playwright": "latest",
-    "@playwright/test": "latest",
+    "@axe-core/playwright": "4.14.1",
+    "@playwright/test": "1.66.0",
     "@tailwindcss/postcss": "^4",
     "@types/node": "^22",
     "@types/react": "^19",

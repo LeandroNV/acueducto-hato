@@ -19,6 +19,9 @@ test("un cobro y su anulación concilian con sus asientos sin modificar el recib
     ahora,
   );
   const reverso = anular(recibo, "contador", "Validación", ahora);
+  assert.throws(() =>
+    anular(recibo, "admin", "Corrección", new Date(ahora.getTime() - 1)),
+  );
   const eventos = [
     { $id: "pago", actor_id: "tesorero", tipo: "cobro" as const, recibo },
     {
@@ -51,6 +54,36 @@ test("un cobro y su anulación concilian con sus asientos sin modificar el recib
     proyectarLibro(eventos, tablas as Parameters<typeof proyectarLibro>[1]),
     [reverso],
   );
+  const filas = tablas as Parameters<typeof proyectarLibro>[1];
+  assert.throws(
+    () =>
+      proyectarLibro(eventos, {
+        ...filas,
+        recibos: [{ ...filas.recibos[0], rol: "consulta" }],
+      }),
+    /Rol de cobro/,
+  );
+  assert.throws(
+    () =>
+      proyectarLibro(eventos, {
+        ...filas,
+        recibos: [{ ...filas.recibos[0], fecha: "2027-01-02T14:00:00Z" }],
+      }),
+    /Consecutivo anual/,
+  );
+  for (const cambio of [
+    { motivo: "   " },
+    { rol: "tesorero" },
+    { fecha: "2026-12-16T14:00:00Z" },
+  ])
+    assert.throws(
+      () =>
+        proyectarLibro(eventos, {
+          ...filas,
+          anulaciones: [{ ...filas.anulaciones[0], ...cambio }],
+        }),
+      /Reverso sin/,
+    );
   assert.equal(
     tablas.movimientos_saldo.reduce(
       (s, r) => s + Number("importe" in r ? r.importe : 0),

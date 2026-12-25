@@ -1,0 +1,81 @@
+<!doctype html>
+<html lang="es-CO">
+  <head>
+    <meta charset="utf-8" />
+    <meta
+      name="viewport"
+      content="width=device-width, initial-scale=1, viewport-fit=cover"
+    />
+    <meta name="theme-color" content="#073c40" />
+    <title>Sin conexión · Acueducto Hato</title>
+    <style>
+      * {
+        box-sizing: border-box;
+      }
+      body {
+        margin: 0;
+        background: #073c40;
+        color: white;
+        font:
+          1.2rem/1.5 system-ui,
+          sans-serif;
+        display: grid;
+        place-items: center;
+        min-height: 100vh;
+        min-height: 100dvh;
+        padding: max(1.5rem, env(safe-area-inset-top)) 6%
+          max(1.5rem, env(safe-area-inset-bottom));
+      }
+      main {
+        max-width: 25rem;
+      }
+      header {
+        display: flex;
+        align-items: center;
+        gap: 0.5rem;
+        font-weight: 750;
+      }
+      h1 {
+        font:
+          normal 2.25rem/1.1 Georgia,
+          serif;
+        margin: 2rem 0 1rem;
+      }
+      button {
+        font: inherit;
+        font-weight: bold;
+        color: #073c40;
+        background: #dbf4ad;
+        width: 100%;
+        min-height: 3.75rem;
+        padding: 0.7rem;
+        border: none;
+        border-radius: 0.8rem;
+        margin-top: 1rem;
+      }
+      #estado {
+        font-size: 1.05rem;
+        color: #dbf4ad;
+        min-height: 3em;
+      }
+    </style>
+    <script defer src="/reconexion.js"></script>
+  </head>
+  <body>
+    <main>
+      <header>
+        <img src="/hato-192.png" alt="" width="56" height="56" />Acueducto Hato
+      </header>
+      <h1>Sin conexión</h1>
+      <p>Necesitas internet para consultar saldos o recibir pagos.</p>
+      <p>
+        Si estabas confirmando un pago, revisa los recibos al volver antes de
+        cobrar otra vez.
+      </p>
+      <button type="button">Volver a intentar</button>
+      <p id="estado" role="status">
+        La aplicación volverá a abrirse cuando haya conexión.
+      </p>
+    </main>
+  </body>
+</html>

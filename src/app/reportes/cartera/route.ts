@@ -26,7 +26,7 @@ export async function POST(request: Request) {
     const archivo = await crearExcelCartera(
       reporte,
       entrada.data,
-      config()?.project === proyectoProduccion ? "Producción" : "Desarrollo",
+      config()?.project === proyectoProduccion ? "Acueducto Hato" : "Práctica",
     );
     return new Response(new Uint8Array(archivo), {
       headers: {

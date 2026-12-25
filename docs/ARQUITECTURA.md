@@ -9,7 +9,17 @@ Next.js 16.5.2 App Router y TypeScript estricto. Tailwind 4, fuente local y bot�
 1. Versionar esquema y semilla ficticia en infra/appwrite y probar creación repetida en desarrollo aislado. No modificar el proyecto principal hasta confirmar destino. El adaptador de src/infraestructura/appwrite será exclusivo del servidor. Mantener la demo separada de rutas reales.
 2. Incorporar acceso en src/app/(privado) y verificación central en src/features/acceso. Para el primer administrador, el responsable crea la cuenta desde la consola, crea el equipo personal, añade la cuenta con rol admin y comprueba la pertenencia aceptada. Probar con otra cuenta de consulta. Separar administración de consola y roles internos.
 3. Construir servicios de búsqueda y cartera con cursor estable. Devolver solo la proyección necesaria para el catálogo autenticado y conservar el detalle de las obligaciones en el servidor. Generación de cuotas con prueba de ejecución repetida. Conciliar antes de activar el padrón.
-4. Implementar cotización, confirmación, recibo y anulación en conjunto antes de habilitar dinero real. Agregar otros cargos y su reversión por la misma vía. Dejar PDF, WhatsApp, reportes, PWA y uso de saldos para fases posteriores.
+4. Implementar cotización, confirmación, recibo y anulación en conjunto antes de habilitar dinero real. Agregar otros cargos y su reversión por la misma vía. Dejar PDF, WhatsApp y uso de saldos para fases posteriores.
+
+## Instalación y conectividad rural
+
+Publicar en HTTPS y abrir con conexión por primera vez. La ayuda está en Más → Cuenta. El manifiesto usa el origen actual y abre la raíz sin filtros. Instalar desde el dominio definitivo de producción, sin mezclar orígenes con Dev o la demo.
+
+El service worker se registra en compilaciones de producción y solo precarga tres iconos, el HTML de reconexión y su JavaScript. Al cambiar esos archivos, incrementar la versión de la caché en public/sw.js. El navegador espera a que se cierren las ventanas anteriores para activar la actualización. No guardar respuestas de navegación, sesiones, consultas, reportes ni operaciones en la caché. La comprobación /red indica disponibilidad del servidor web, no confirma pagos ni la disponibilidad de Appwrite.
+
+Cuando falta señal, el aviso modal bloquea la interacción. La reconexión verifica la sesión local antes de volver al asistente. El importe solo se conserva en memoria si la pestaña sigue abierta y la sesión continúa vigente. Ante una confirmación dudosa, revisar el historial de recibos. No hay reenvíos automáticos.
+
+Para una futura caja sin conexión, definir primero protección de datos en teléfonos compartidos, permisos al sincronizar, conciliación de saldos y cierres concurrentes, identificación persistente de cada intento y comprobantes provisionales separados de la numeración definitiva del servidor. Mantener las operaciones pendientes fuera de la caché pública.
 
 ## Modelo propuesto de TablesDB
 
@@ -42,6 +52,12 @@ La entrada principal diferencia los proyectos de Dev y producción. El directori
 ### Libro operativo de producción
 
 Las acciones de cobro y anulación utilizan el proyecto y las tablas correspondientes al entorno autenticado. Producción utiliza `operaciones`, `movimientos_caja` y las tablas normalizadas del libro, y requiere habilitación de caja en el servidor y clave de escritura. Cada lectura compara la revisión de operaciones antes y después de reconstruir el libro; si hay una escritura concurrente se vuelve a leer. La proyección coteja cada asiento con su auditoría, incluida la ausencia de filas adicionales, y valida los importes del recibo. El directorio y las fichas agregan los recibos activos a la apertura previamente conciliada; el navegador recibe el resumen y solicita las fichas por separado. Los aumentos de tarifa se registran en la misma secuencia de operaciones que los cobros y cambios de padrón.
+
+### Confirmación de operaciones concurrentes
+
+Cada intento conserva su identificador, actor, tipo y huella. El índice único de revisión decide qué operación se confirma primero. Ante un conflicto 409 se reconstruye el libro y se repiten las validaciones del movimiento, con hasta cuatro escrituras. Si se agotan los intentos o se pierde la respuesta, una lectura conciliada comprueba si la misma operación ya quedó registrada. Si no se puede confirmar, conservar el intento y revisar el historial antes de iniciar otra operación. Dos identificadores distintos no demuestran que se trate del mismo dinero.
+
+La conciliación verifica el consecutivo anual según la fecha en Bogotá, incluidos los recibos anulados. Comprueba los roles del cobro y su reverso y exige motivo y fecha de anulación igual o posterior al cobro. Ante inconsistencias, se interrumpe la lectura sin corregir ni borrar asientos automáticamente.
 
 ### Gestión del padrón
 

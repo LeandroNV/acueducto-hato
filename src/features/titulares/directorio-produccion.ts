@@ -50,11 +50,21 @@ export type DirectorioProduccion = {
 };
 export const TAMANO_PAGINA = 20;
 
-export type TitularBusqueda = ResumenTitular & { documento?: string };
+export function idsPorDocumento(titulares: Identificacion[], texto: string) {
+  const documento = normalizarDocumento(texto);
+  return titulares
+    .filter(
+      (t) =>
+        documento &&
+        t.documento &&
+        normalizarDocumento(t.documento) === documento,
+    )
+    .map((t) => t.id);
+}
 export type CatalogoProduccion = Pick<
   DirectorioProduccion,
   "totales" | "tarifa"
-> & { titulares: TitularBusqueda[] };
+> & { titulares: ResumenTitular[] };
 
 export function catalogoDirectorio(
   titulares: Titular[],
@@ -65,7 +75,6 @@ export function catalogoDirectorio(
     nombre: t.nombre,
     puntos: t.puntos,
     saldo: pendiente(t.registros),
-    ...(t.documento ? { documento: normalizarDocumento(t.documento) } : {}),
   }));
   resumen.sort((a, b) => (a.id < b.id ? -1 : a.id > b.id ? 1 : 0));
   return {
@@ -84,10 +93,11 @@ export function filtrarCatalogo(
   catalogo: CatalogoProduccion,
   busqueda: string,
   filtro: FiltroDirectorio,
+  ids: string[] = [],
 ) {
   return catalogo.titulares.filter(
     (t) =>
-      coincide(t, busqueda) &&
+      (coincide(t, busqueda) || ids.includes(t.id)) &&
       (filtro === "Todos" ||
         (filtro === "Pendientes" ? t.saldo > 0 : t.saldo === 0)),
   );
@@ -96,11 +106,13 @@ export function filtrarCatalogo(
 export function paginaCatalogo(
   catalogo: CatalogoProduccion,
   solicitud: SolicitudDirectorio,
+  ids: string[] = [],
 ): DirectorioProduccion {
   const filtrados = filtrarCatalogo(
     catalogo,
     solicitud.busqueda,
     solicitud.filtro,
+    ids,
   );
   const posteriores = solicitud.cursor
     ? filtrados.filter((t) => t.id > solicitud.cursor!)
@@ -236,5 +248,9 @@ export function paginaDirectorio(
   solicitud: SolicitudDirectorio,
   tarifa: number,
 ): DirectorioProduccion {
-  return paginaCatalogo(catalogoDirectorio(titulares, tarifa), solicitud);
+  return paginaCatalogo(
+    catalogoDirectorio(titulares, tarifa),
+    solicitud,
+    idsPorDocumento(titulares, solicitud.busqueda),
+  );
 }

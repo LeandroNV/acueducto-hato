@@ -1,13 +1,16 @@
 import { test, expect } from "@playwright/test";
 
-test("búsqueda combinada, URL restaurable y botón limpiar sin consultas al servidor", async ({
+test("solo el estado se restaura y la demo busca sin enviar datos", async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto("/?q=del%20rio&estado=pendientes");
   const main = page.getByRole("main");
   const input = main.getByRole("searchbox");
-  await expect(input).toHaveValue("del rio");
+  await expect(input).toHaveValue("");
+  await expect(page).toHaveURL(/\?estado=pendientes$/);
+  await input.fill("del rio");
+  await expect(page).toHaveURL(/\?estado=pendientes$/);
   await expect(main.getByRole("listitem")).toHaveCount(1);
   const entradas = await page.evaluate(() => history.length);
   let peticiones = 0;
@@ -21,7 +24,7 @@ test("búsqueda combinada, URL restaurable y botón limpiar sin consultas al ser
   });
   await input.fill("000.001");
   await expect(main.getByRole("listitem")).toHaveCount(1);
-  await expect(page).toHaveURL(/q=000\.001&estado=pendientes/);
+  await expect(page).toHaveURL(/\?estado=pendientes$/);
   await main.getByRole("button", { name: "Al día (2)" }).click();
   await expect(main.getByRole("status")).toContainText("0 resultados");
   await expect(input).toHaveValue("000.001");

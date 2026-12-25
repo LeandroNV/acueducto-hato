@@ -1,11 +1,16 @@
 import "server-only";
-import { AppwriteException, Client, Query, TablesDB } from "node-appwrite";
+import { Client, Query, TablesDB } from "node-appwrite";
 import { asientosDe, type Asiento } from "@/features/pagos/libro";
 import { leerCargos, leerOperaciones } from "./cargos";
 import { matricula, type OtrosCargos } from "@/features/pagos/cargos";
 import { fechaBogota } from "@/features/pagos/tarifas";
 import type { PuntosAplicados } from "@/features/titulares/proyeccion-puntos";
-import { guardarAsientos, listarFilas } from "./libro-remoto";
+import {
+  confirmarOperacion,
+  ConflictoCaja,
+  guardarAsientos,
+  listarFilas,
+} from "./libro-remoto";
 import { proyectarLibro } from "./proyeccion-libro";
 import { createHash } from "node:crypto";
 import { z } from "zod";
@@ -76,7 +81,7 @@ function almacen(escritura = false) {
       (escritura && !cajaProduccionHabilitada()))
   )
     throw new ConflictoCaja(
-      "Los cobros de producción todavía no están habilitados.",
+      "Los cobros están desactivados.",
     );
   return {
     db: new TablesDB(
@@ -403,7 +408,7 @@ export async function leerCaja() {
     revision,
   };
 }
-export class ConflictoCaja extends Error {}
+export { ConflictoCaja };
 
 export type SnapshotCaja = {
   recibos: Recibo[];
@@ -441,7 +446,7 @@ export async function ejecutarCaja(
     !esTipoCierre(tipo)
   )
     throw new ConflictoCaja(
-      "Esta operación todavía no está habilitada en producción.",
+      "Esta operación no está disponible.",
     );
   if (escritura.produccion)
     await lectura.db.getRow({
@@ -449,63 +454,18 @@ export async function ejecutarCaja(
       tableId: "apertura",
       rowId: "inicial",
     });
-  for (let intento = 0; intento < 4; intento++) {
-    // Leer la revisión antes de los saldos. Cualquier operación concurrente compite por esta revisión.
-    const {
-      operaciones,
-      movimientos,
-      recibos,
-      cargos,
-      eventosPadron,
-      puntosAplicados,
-      tarifas,
-      egresos,
-      aperturaCaja,
-      cierres,
-    } = await leerSnapshot(lectura);
-    const anterior =
-      operaciones.find((o) => o.$id === solicitud.intento) ??
-      movimientos.find((o) => o.$id === solicitud.intento);
-    if (anterior) {
-      if (anterior.actor_id !== actor || anterior.huella !== huella)
-        throw new ConflictoCaja(
-          "Este intento ya se registró con otros datos. Revisa el historial.",
-        );
-      return;
-    }
-    const asientos = await preparar({
-      recibos,
-      cargos,
-      revisionRecibos: movimientos.length,
-      revision: operaciones.length,
-      eventosPadron,
-      puntosAplicados,
-      tarifas,
-      egresos,
-      aperturaCaja,
-      cierres,
-    });
-    try {
-      await guardarAsientos(escritura.db, escritura.databaseId, [
-        {
-          tableId: escritura.operacionesId,
-          rowId: solicitud.intento,
-          data: {
-            revision: operaciones.length + 1,
-            actor_id: actor,
-            huella,
-            tipo,
-          },
-        },
-        ...asientos,
-      ]);
-      return;
-    } catch (e) {
-      if (!(e instanceof AppwriteException) || e.code !== 409) throw e;
-    }
-  }
-  throw new ConflictoCaja(
-    "Hay otra operación en curso. Reintenta desde este mismo paso.",
+  return confirmarOperacion(
+    {
+      tableId: escritura.operacionesId,
+      intento: solicitud.intento,
+      actor,
+      huella,
+      tipo,
+    },
+    () => leerSnapshot(lectura),
+    (estado) =>
+      preparar({ ...estado, revisionRecibos: estado.movimientos.length }),
+    (asientos) => guardarAsientos(escritura.db, escritura.databaseId, asientos),
   );
 }
 

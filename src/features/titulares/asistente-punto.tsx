@@ -6,6 +6,7 @@ import type { Titular } from "./dominio";
 import { cop, pendiente } from "./dominio";
 import { matricula } from "../pagos/cargos";
 import { guardarTitular } from "./acciones-gestion";
+import { useDocumento } from "./use-documento";
 import {
   filtrarCatalogo,
   type CatalogoProduccion,
@@ -30,8 +31,9 @@ export function AsistentePunto({
   const [punto, elegirPunto] = useState("");
   const [motivo, escribirMotivo] = useState("");
   const [busqueda, buscar] = useState("");
+  const documento = useDocumento(busqueda, catalogo);
   const resultados = busqueda.trim()
-    ? filtrarCatalogo(catalogo, busqueda, "Todos").filter(
+    ? filtrarCatalogo(catalogo, busqueda, "Todos", documento.ids).filter(
         (t) => t.id !== titular.id,
       )
     : [];
@@ -191,8 +193,9 @@ export function AsistentePunto({
       {paso === 1 && traslado && (
         <div className="flex flex-col gap-3">
           <label className="flex flex-col gap-2 font-bold">
-            Buscar por nombre o cédula
+            Buscar por nombre o cédula completa
             <input
+              autoComplete="off"
               className="w-full min-w-0 rounded-lg border border-slate-500 p-3 font-normal"
               value={busqueda}
               maxLength={160}
@@ -222,8 +225,13 @@ export function AsistentePunto({
               ))}
             </select>
           </label>
-          {busqueda.trim() && !resultados.length && (
-            <p className="pista">Sin coincidencias. Prueba otro nombre.</p>
+          {documento.mensaje ? (
+            <p role="status">{documento.mensaje}</p>
+          ) : (
+            busqueda.trim() &&
+            !resultados.length && (
+              <p className="pista">Sin coincidencias. Prueba otro nombre.</p>
+            )
           )}
         </div>
       )}

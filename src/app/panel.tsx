@@ -1,7 +1,7 @@
 "use client";
 import { Asistente } from "@/components/asistente";
 import { Paisaje } from "@/components/paisaje";
-import { Mas } from "./mas";
+import { Mas, roles } from "./mas";
 
 import { AsistentePunto } from "@/features/titulares/asistente-punto";
 import { AsistenteTitular } from "@/features/titulares/asistente-titular";
@@ -30,6 +30,7 @@ import {
   type ResumenTitular,
 } from "@/features/titulares/directorio-produccion";
 import { urlConFiltros } from "@/features/titulares/filtros-url";
+import { useDocumento } from "@/features/titulares/use-documento";
 import {
   House,
   UsersRound,
@@ -309,25 +310,33 @@ export default function Panel({
     indicarErrorConsulta("");
     reintentar((n) => n + 1);
   }
-  function sincronizarURL(busqueda: string, estado: Filtro) {
+  useEffect(() => {
+    const url = new URL(window.location.href);
+    if (url.searchParams.has("q"))
+      window.history.replaceState(
+        null,
+        "",
+        urlConFiltros(url, filtrosIniciales.filtro),
+      );
+  }, [filtrosIniciales.filtro]);
+  function sincronizarURL(estado: Filtro) {
     window.history.replaceState(
       null,
       "",
-      urlConFiltros(new URL(window.location.href), busqueda, estado),
+      urlConFiltros(new URL(window.location.href), estado),
     );
   }
   function cambiarBusqueda(valor: string) {
     cancelarFicha();
     filtrar(valor);
     guardarCursores([undefined]);
-    sincronizarURL(valor, filtro);
   }
   function cambiarFiltro(valor: Filtro) {
     if (valor === filtro) return;
     cancelarFicha();
     seleccionarFiltro(valor);
     guardarCursores([undefined]);
-    sincronizarURL(q, valor);
+    sincronizarURL(valor);
   }
   function ir(v: Vista, t?: Titular) {
     if (t && v !== "Cobrar") {
@@ -347,7 +356,7 @@ export default function Panel({
       if (!conservaFiltros) {
         filtrar("");
         seleccionarFiltro("Todos");
-        sincronizarURL("", "Todos");
+        sincronizarURL("Todos");
       }
       if (vista === "Más" && v !== "Más") refrescarCatalogo();
     }
@@ -360,9 +369,14 @@ export default function Panel({
   const cursor = cursores.at(-1);
   const filtroActivo =
     vista === "Cartera" || vista === "Cobrar" ? "Pendientes" : filtro;
+  const documento = useDocumento(perfil ? q : "", catalogo);
   const pagina =
     catalogo &&
-    paginaCatalogo(catalogo, { busqueda: q, filtro: filtroActivo, cursor });
+    paginaCatalogo(
+      catalogo,
+      { busqueda: q, filtro: filtroActivo, cursor },
+      documento.ids,
+    );
   useEffect(() => {
     if (!produccion || reintento === 0) return;
     let cancelada = false;
@@ -461,7 +475,7 @@ export default function Panel({
         .filter((t) => {
           const debe = pendiente(t.registros) > 0;
           return (
-            coincide(t, q) &&
+            (coincide(t, q) || documento.ids.includes(t.id)) &&
             (!(cobrar || vista === "Cartera") || debe) &&
             (!permiteFiltros ||
               filtro === "Todos" ||
@@ -493,7 +507,8 @@ export default function Panel({
         <div className="perfil">
           <CircleUserRound aria-hidden size={21} />
           <span>
-            {produccion ? "Producción" : perfil ? "Sesión" : "Demo"} · {rol}
+            {!produccion && (perfil ? "Práctica · " : "Demo · ")}
+            {roles[rol]}
           </span>
         </div>
         <nav aria-label="Principal">
@@ -523,7 +538,7 @@ export default function Panel({
         </h1>
         {produccion && !cajaProduccion && vista !== "Más" && (
           <p className="pista produccion-aviso">
-            Consulta del padrón · Los cobros aún no están habilitados.
+            Solo consulta. Los cobros están desactivados.
           </p>
         )}
         {vista === "Más" ? (
@@ -579,7 +594,7 @@ export default function Panel({
               <div className="resumen resumen-inicio">
                 <Paisaje />
                 <div>
-                  <p className="concepto">Pendiente del padrón</p>
+                  <p className="concepto">Total por cobrar</p>
                   <strong>{cop(total)}</strong>
                   <p>
                     {totales.pendientes} de {totales.titulares} titulares con
@@ -603,7 +618,7 @@ export default function Panel({
                         ? "Titulares con cuotas pendientes"
                         : vista === "Inicio"
                           ? "Titulares"
-                          : "Padrón de titulares"}
+                          : "Lista de titulares"}
                   </h2>
                   {permiteFiltros && <span>{totales.puntos} puntos</span>}
                 </div>
@@ -622,6 +637,8 @@ export default function Panel({
                   <Search aria-hidden />
                   <input
                     type="search"
+                    autoComplete="off"
+                    spellCheck={false}
                     ref={busquedaRef}
                     id="busqueda"
                     placeholder="Buscar por nombre o cédula"
@@ -669,11 +686,12 @@ export default function Panel({
                   }
                   role="status"
                 >
-                  {cantidadResultados === 0
-                    ? "0 resultados. Sin coincidencias. Revisa el nombre o la cédula."
-                    : cantidadResultados === 1
-                      ? "1 resultado"
-                      : `${cantidadResultados} resultados`}
+                  {documento.mensaje ||
+                    (cantidadResultados === 0
+                      ? "0 resultados. Sin coincidencias. Revisa el nombre o escribe la cédula completa."
+                      : cantidadResultados === 1
+                        ? "1 resultado"
+                        : `${cantidadResultados} resultados`)}
                   {actualizando && " · Actualizando…"}
                 </p>
                 {errorConsulta && (

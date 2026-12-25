@@ -105,7 +105,8 @@ export function ReporteCartera({
             type="search"
             value={borrador.busqueda}
             maxLength={160}
-            placeholder="Nombre o cédula"
+            autoComplete="off"
+            placeholder="Nombre o cédula completa"
             onChange={(e) =>
               editar((f) => ({ ...f, busqueda: e.target.value }))
             }
@@ -200,7 +201,7 @@ export function ReporteCartera({
           <div className="reporte-neto">
             <span>Saldo pendiente del filtro</span>
             <strong>{cop(informe.total.saldo)}</strong>
-            <small>Cartera total del padrón {cop(informe.saldoGlobal)}</small>
+            <small>Cartera total {cop(informe.saldoGlobal)}</small>
             <small>
               {informe.total.titularesVencidos}{" "}
               {informe.total.titularesVencidos === 1
@@ -343,9 +344,9 @@ export function ReporteCartera({
         </>
       )}
       <p className="pista reporte-nota">
-        Saldos actuales con abonos descontados. Vencimiento anual provisional:
-        31 de diciembre. Los cargos adicionales no tienen fecha de vencimiento
-        definida.
+        Saldos actuales con abonos descontados. Fecha de referencia para el
+        vencimiento anual: 31 de diciembre. Los cargos adicionales no tienen
+        fecha de vencimiento definida.
       </p>
     </section>
   );

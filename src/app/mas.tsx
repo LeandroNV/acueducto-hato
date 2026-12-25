@@ -34,7 +34,7 @@ import type { Cierre } from "@/features/pagos/cierres";
 import { CierresAnuales } from "@/features/pagos/cierres-ui";
 
 const estados = ["Todos", "Registrados", "Anulados"] as const;
-const roles: Record<Rol, string> = {
+export const roles: Record<Rol, string> = {
   admin: "Administrador",
   tesorero: "Tesorero",
   contador: "Contador",
@@ -211,13 +211,9 @@ export function Mas({
         <section className="mas-recibos" aria-labelledby="titulo-recibos">
           <div className="mas-encabezado">
             <h2 id="titulo-recibos">Historial de recibos</h2>
-            <small>
-              {produccion
-                ? "Producción"
-                : persistente
-                  ? "Desarrollo"
-                  : "Simulación"}
-            </small>
+            {!produccion && (
+              <small>{persistente ? "Práctica" : "Simulación"}</small>
+            )}
           </div>
           <label className="mas-busqueda">
             <span>Buscar recibo</span>
@@ -477,20 +473,46 @@ export function Mas({
               </label>
             )}
           </div>
+          <details className="ayuda mas-ayuda instalar-hato">
+            <summary>
+              Instalar en el teléfono <ChevronDown size={20} aria-hidden />
+            </summary>
+            <div>
+              <h3>En Android</h3>
+              <p>
+                Abre la aplicación en Chrome. Toca los tres puntos, elige
+                «Añadir a pantalla de inicio» y pulsa «Instalar».
+              </p>
+              <h3>En iPhone</h3>
+              <p>
+                Abre la aplicación en Safari. Toca «Compartir», luego «Agregar a
+                inicio» y confirma con «Agregar».
+              </p>
+              <p>
+                Abre el icono por primera vez con internet. Si después pierdes
+                la señal, podrás volver a conectarte desde allí. Los cobros
+                requieren conexión.
+              </p>
+              <p className="fallo-cache" role="alert">
+                No se pudo preparar la pantalla sin conexión. Abre de nuevo la
+                aplicación cuando tengas buena señal.
+              </p>
+            </div>
+          </details>
           <details className="ayuda mas-ayuda">
             <summary>
               Ayuda y funcionamiento <ChevronDown size={20} aria-hidden />
             </summary>
             <div>
-              <h3>Sobre esta versión</h3>
+              <h3>{produccion ? "Cobros y recibos" : "Modo de práctica"}</h3>
               <p>
                 {produccion
                   ? cajaProduccion
-                    ? "Entorno de producción. Los cobros y anulaciones quedan en el libro contable real."
-                    : "Padrón real conciliado disponible en modo consulta privada. Los cobros todavía no están habilitados."
+                    ? "Cada cobro genera un recibo. Si se anula, puedes consultar el motivo en el historial de recibos."
+                    : "Puedes consultar los saldos y recibos. Los cobros están desactivados."
                   : persistente
-                    ? "Entorno de desarrollo con datos ficticios. Los recibos de prueba se conservan en Appwrite Dev."
-                    : "Explora el padrón ficticio y selecciona cuotas para practicar. La simulación se borra al recargar la página."}{" "}
+                    ? "Los datos son ficticios. Los recibos de práctica se conservan después de cerrar sesión."
+                    : "Elige un titular ficticio y selecciona cuotas para practicar. La simulación se borra al recargar la página."}{" "}
                 {!produccion && "No ingreses datos personales."}
               </p>
               <h3>Cómo leer la ficha</h3>

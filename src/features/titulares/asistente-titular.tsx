@@ -48,7 +48,7 @@ export function AsistenteTitular({
   }
   return (
     <Asistente
-      nombre="Gestión del padrón"
+      nombre="Gestión de titulares"
       cliente={titular ? "Editar titular" : "Nuevo titular"}
       pasos={["Datos", "Confirmar"]}
       titulos={["Datos del titular", "Revisa los datos"]}
@@ -62,7 +62,7 @@ export function AsistenteTitular({
       }}
       invalido={guardando || nombre.trim().length < 2}
       confirmar={guardando ? "Guardando…" : "Guardar titular"}
-      resumen={titular ? "Actualización del padrón" : "Alta en el padrón"}
+      resumen={titular ? "Editar datos del titular" : "Registrar titular"}
     >
       {paso === 0 ? (
         <div className="flex flex-col gap-4">

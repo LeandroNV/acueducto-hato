@@ -148,7 +148,7 @@ export function Caja({
         produccion
           ? "Registrar cobro"
           : persistente
-            ? "Cobro en Dev"
+            ? "Cobro de práctica"
             : "Cobro de prueba"
       }
       cliente={t.nombre}
@@ -310,12 +310,11 @@ export function Caja({
       {paso === 3 && resumen && (
         <>
           <p className="pista">
-            {metodo} ·{" "}
-            {produccion
-              ? "Movimiento del libro real"
-              : persistente
-                ? "Datos de prueba de Dev"
-                : "Simulación sin valor contable"}
+            Forma de pago: {metodo}
+            {!produccion &&
+              (persistente
+                ? " · Práctica"
+                : " · Simulación sin valor contable")}
           </p>
           <div className="detalle">
             {lineas.map((l) => (
@@ -497,7 +496,7 @@ export function Comprobante({
                       produccion
                         ? "Anular recibo"
                         : persistente
-                          ? "Anulación en Dev"
+                          ? "Anulación de práctica"
                           : "Anulación de prueba"
                     }
                     cliente={r.nombre}

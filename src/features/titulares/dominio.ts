@@ -47,7 +47,7 @@ export function coincide(t: Pick<Titular, "nombre" | "documento">, q: string) {
     buscar(t.nombre).includes(filtro) ||
     (!!documento &&
       !!t.documento &&
-      normalizarDocumento(t.documento).includes(documento))
+      normalizarDocumento(t.documento) === documento)
   );
 }
 export function pendiente(registros: Registro[]) {

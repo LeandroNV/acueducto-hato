@@ -71,6 +71,7 @@ aside {
   background: #fff;
   border-bottom: 1px solid var(--linea);
   padding: 0.8rem 4%;
+  padding-top: calc(0.8rem + env(safe-area-inset-top));
   justify-content: space-between;
   gap: 0.5rem;
 }
@@ -108,7 +109,8 @@ nav {
   background: white;
   z-index: 3;
   border-top: 1px solid var(--linea);
-  padding: 0 0 env(safe-area-inset-bottom);
+  padding: 0 env(safe-area-inset-right) env(safe-area-inset-bottom)
+    env(safe-area-inset-left);
 }
 nav button {
   min-width: 0;
@@ -458,6 +460,8 @@ body:has(.acceso) {
   min-height: 100dvh;
   align-content: center;
   padding: 1rem;
+  padding-block: calc(1rem + env(safe-area-inset-top))
+    calc(1rem + env(safe-area-inset-bottom));
   max-width: 32rem;
 }
 .acceso .resumen {
@@ -481,6 +485,26 @@ body:has(.acceso) {
   padding: 0;
   border: 0;
   box-shadow: none;
+}
+html:not([data-sin-cache]) .fallo-cache {
+  display: none;
+}
+@media (display-mode: standalone) {
+  .instalar-hato {
+    display: none;
+  }
+}
+@media (pointer: coarse) {
+  button,
+  summary {
+    min-height: 3rem;
+    touch-action: manipulation;
+  }
+  input,
+  select,
+  textarea {
+    font-size: max(1rem, 16px);
+  }
 }
 @media (max-width: 35.99rem) {
   .resumen-inicio {
