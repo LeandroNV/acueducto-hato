@@ -17,6 +17,31 @@ test-results/
 playwright-report/
 private/
 
+# Mantener fuera de Git las copias de datos y los soportes de caja.
+*.pdf
+*.ods
+*.tsv
+*.sqlite*
+*.bak
+*.dump
+*.sql
+*.zip
+*.p12
+*.pfx
+*.jsonl
+*.ndjson
+*.har
+*.env
+*.env.local
+/exportaciones/
+/respaldos/
+/soportes/
+/reglas*.json
+/padron*.json
+/conciliacion*.json
+/paquete*.json
+/appwrite.config.json
+
 # Caché del importador local de Excel
 __pycache__/
 *.pyc
